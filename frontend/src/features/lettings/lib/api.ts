@@ -33,6 +33,12 @@ export type Property = {
   has_garden: boolean;
   has_parking: boolean;
   has_balcony: boolean;
+  /** Band A to H: the VOA lookup's when it found the home, else the advert's. When unknown, the range the VOA allows. */
+  council_tax_band: string | null;
+  council_tax_source: "voa" | "advert" | null;
+  council_tax_possible: string | null;
+  council_tax_pa: number | null;
+  council_tax_pcm: number | null;
 };
 /** "flexible" means the landlord will do either. */
 export type Furnishing = "furnished" | "part_furnished" | "unfurnished" | "flexible";

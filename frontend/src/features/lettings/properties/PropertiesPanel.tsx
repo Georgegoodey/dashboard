@@ -5,7 +5,7 @@ import { useDebounced } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
 import { FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import { gbp, lettings, Property, PropertyFilters } from "../lib";
-import { keyTags } from "./keyInfo";
+import { bandLabel, keyTags } from "./keyInfo";
 import { PropertyDialog } from "./PropertyDialog";
 import "./properties.css";
 
@@ -85,7 +85,8 @@ export default function PropertiesPanel() {
               </thead>
               <tbody>
                 {rows.map((p: Property) => {
-                  const tags = keyTags(p);
+                  const band = bandLabel(p);
+                  const tags = [...keyTags(p), ...(band ? [`Council tax ${band}`] : [])];
                   return (
                     <tr key={p.id} className={`clickable${selected?.id === p.id ? " open" : ""}`} tabIndex={0}
                       onClick={() => setSelected(p)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(p); }}>

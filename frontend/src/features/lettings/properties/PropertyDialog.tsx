@@ -4,7 +4,7 @@ import { Empty, I, ICON_SIZE, Modal, Note, Segmented, StatStrip } from "@/compon
 import type { Stat } from "@/components";
 import { activePoints, minutesText, useCommutePoints } from "../commute";
 import { gbp, lettings, Property, PropertyDetail } from "../lib";
-import { clock, FURNISH_LABEL, keyTags, steps } from "./keyInfo";
+import { BAND_SOURCE, bandLabel, clock, FURNISH_LABEL, keyTags, steps } from "./keyInfo";
 
 type Tab = "details" | "commutes";
 const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-GB") : "–");
@@ -59,6 +59,8 @@ function Details({ detail, row }: { detail: PropertyDetail; row: Property }) {
   const term = live.map((l) => l.min_term_months).find(Boolean);
   const facts: [string, string | null][] = [
     ["Furnishing", row.furnish_type ? FURNISH_LABEL[row.furnish_type] : null],
+    ["Council tax band", bandLabel(row) && `${bandLabel(row)}${row.council_tax_source ? ` (${BAND_SOURCE[row.council_tax_source]})` : " (could be either)"}`],
+    ["Council tax", row.council_tax_pa == null ? null : `${gbp(row.council_tax_pa)} a year for two adults (${row.borough} average)`],
     ["Deposit", deposit ? gbp(deposit) : null],
     ["Available from", best?.available_from ? date(best.available_from) : null],
     ["Let type", best?.let_type ?? null],
@@ -114,6 +116,11 @@ export function PropertyDialog({ row, onClose }: { row: Property; onClose: () =>
 
   const stats: Stat[] = [
     { label: "Rent", value: `${gbp(row.rent_pcm)} pcm`, hint: row.rent_vs_median_pct == null ? undefined : `${row.rent_vs_median_pct > 0 ? "+" : ""}${row.rent_vs_median_pct}% vs median` },
+    ...(bandLabel(row) ? [{
+      label: "Council tax",
+      value: row.council_tax_pcm == null ? bandLabel(row) ?? "" : `${gbp(row.council_tax_pcm)} pcm`,
+      hint: row.council_tax_pcm == null ? "borough charge unknown" : `${bandLabel(row)}${row.council_tax_source === "voa" ? " · VOA" : ""}`,
+    } as Stat] : []),
     ...points.map((p): Stat => ({ label: p.label, value: minutesText(row.commutes, p.id), hint: "commute" })),
     { label: "Beds · baths", value: `${row.bedrooms === 0 ? "Studio" : row.bedrooms ?? "–"}${row.bathrooms ? ` · ${row.bathrooms}` : ""}` },
   ];
