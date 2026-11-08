@@ -88,7 +88,7 @@ export default function PropertiesPanel() {
               <tbody>
                 {rows.map((p: Property) => {
                   const band = bandLabel(p);
-                  const tags = [...keyTags(p), ...(band ? [`Council tax ${band}`] : [])];
+                  const tags = [...keyTags(p), ...(band ? [`Council tax ${band}${p.council_tax_pcm != null ? ` · ${gbp(p.council_tax_pcm)}/mo` : ""}`] : [])];
                   return (
                     <tr key={p.id} className={`clickable${selected?.id === p.id ? " open" : ""}`} tabIndex={0}
                       onClick={() => setSelected(p)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(p); }}>

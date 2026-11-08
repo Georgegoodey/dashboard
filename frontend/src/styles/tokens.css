@@ -121,6 +121,7 @@ html {
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 24px;
   --border-w: 2px;
   --rule-w: 1px;        /* hairlines inside tables */
   /* two-tone hard shadow: an accent-tinted near edge and a neutral far edge, both lighter than the borders */

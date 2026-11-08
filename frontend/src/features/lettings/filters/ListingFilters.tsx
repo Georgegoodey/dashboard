@@ -52,6 +52,7 @@ export function ListingFilters() {
         <div className="field">
           <span className="field-label">Council tax band</span>
           <div className="chips">
+            <Chip on={f.bands.length === 0} onClick={() => set({ bands: [] })}>Any</Chip>
             {BAND_OPTIONS.map((o) => (
               <Chip key={o.value} on={f.bands.includes(o.value)} onClick={() => set({ bands: toggle(f.bands, o.value) })}>{o.label}</Chip>
             ))}
@@ -60,6 +61,7 @@ export function ListingFilters() {
         <div className="field">
           <span className="field-label">Furnishing</span>
           <div className="chips">
+            <Chip on={f.furnish.length === 0} onClick={() => set({ furnish: [] })}>Any</Chip>
             {FURNISH_OPTIONS.map((o) => (
               <Chip key={o.value} on={f.furnish.includes(o.value)} onClick={() => set({ furnish: toggle(f.furnish, o.value) })}>{o.label}</Chip>
             ))}
@@ -68,6 +70,7 @@ export function ListingFilters() {
         <div className="field">
           <span className="field-label">Must have</span>
           <div className="chips">
+            <Chip on={f.has.length === 0} onClick={() => set({ has: [] })}>Any</Chip>
             {HAS_OPTIONS.map((o) => (
               <Chip key={o.value} on={f.has.includes(o.value)} onClick={() => set({ has: toggle(f.has, o.value) })}>{o.label}</Chip>
             ))}
