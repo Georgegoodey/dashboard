@@ -6,17 +6,28 @@ import { sessionStore } from "@/lib";
 import type { Icon } from "../icons";
 import "./sub-layout.css";
 
-export type SubPane = { key: string; title: string; icon?: Icon; weight: number; content: ReactNode };
+/** Panes with the same `group` start as tabs of one tabset (the first pane's weight sizes it); the others each get their own. */
+export type SubPane = { key: string; title: string; icon?: Icon; weight: number; content: ReactNode; group?: string };
 
 const storageKey = (id: string) => `dashboard.sublayout.${id}`;
 
-const layoutFor = (panes: SubPane[]): IJsonModel => ({
-  global: { tabEnableClose: false, tabSetEnableMaximize: false, splitterSize: 6, tabSetMinWidth: 140, tabSetMinHeight: 80 },
-  layout: {
-    type: "row",
-    children: panes.map((p) => ({ type: "tabset", weight: p.weight, children: [{ type: "tab", name: p.title, component: p.key }] })),
-  },
-});
+function layoutFor(panes: SubPane[]): IJsonModel {
+  const sets: SubPane[][] = [];
+  for (const p of panes) {
+    const set = p.group ? sets.find((s) => s[0].group === p.group) : undefined;
+    if (set) set.push(p);
+    else sets.push([p]);
+  }
+  return {
+    global: { tabEnableClose: false, tabSetEnableMaximize: false, splitterSize: 6, tabSetMinWidth: 140, tabSetMinHeight: 80 },
+    layout: {
+      type: "row",
+      children: sets.map((s) => ({
+        type: "tabset", weight: s[0].weight, children: s.map((p) => ({ type: "tab", name: p.title, component: p.key })),
+      })),
+    },
+  };
+}
 
 /** The saved arrangement, if it still holds exactly these panes; otherwise the default one. */
 function load(id: string, panes: SubPane[]): Model {

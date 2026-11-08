@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select, Spacer, SubLayout } from "@/components";
 import { MOBILE_QUERY, useDebounced, useMediaQuery } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
-import { ClearFilters, filterSummary, FilterBar, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterBar, FilterGroup, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import { gbp, lettings, Property, PropertyFilters } from "../lib";
 import { bandLabel, keyTags } from "./keyInfo";
 import { PropertyDialog } from "./PropertyDialog";
@@ -150,8 +150,11 @@ export default function PropertiesPanel() {
         </>
       ) : (
         <SubLayout id="properties" panes={[
-          { key: "filters", title: "Filters", weight: 30, content: <FiltersPane /> },
-          { key: "homes", title: "Homes", weight: 70, content: <div className="sub-col"><div className="filters sort-bar">{sortFields}</div>{homes}</div> },
+          { key: "filters", title: "Filters", weight: 30, group: "side", content: <FiltersPane /> },
+          { key: "sort", title: "Sort", weight: 30, group: "side", content: (
+            <div className="sub-col"><Scroll><div className="fl-stack"><FilterGroup title="Order the homes">{sortFields}</FilterGroup></div></Scroll></div>
+          ) },
+          { key: "homes", title: "Homes", weight: 70, content: <div className="sub-col">{homes}</div> },
         ]} />
       )}
       {selected && <PropertyDialog row={selected} onClose={() => setSelected(null)} />}
