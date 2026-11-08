@@ -30,8 +30,8 @@ export function Select<T extends string>({
 }
 
 /** Toggleable pill, used for multi-select lists such as chart series. */
-export const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => (
-  <button type="button" className={`chip${on ? " chip-on" : ""}`} aria-pressed={on} onClick={onClick}>
+export const Chip = ({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: ReactNode; title?: string }) => (
+  <button type="button" className={`chip${on ? " chip-on" : ""}`} aria-pressed={on} onClick={onClick} title={title}>
     {children}
   </button>
 );

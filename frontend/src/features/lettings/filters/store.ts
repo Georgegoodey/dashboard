@@ -38,8 +38,10 @@ export const BAND_OPTIONS = [..."ABCDEFGH"].map((b) => ({ value: b, label: b }))
 const KEY = "lettings.filters.v1";
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
+/** "any" in a group means the home states some value in it, whichever; an empty group is no filter at all. */
+export const ANY = "any";
 const only = (v: unknown, allowed: { value: string }[]) =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && allowed.some((a) => a.value === x)) : [];
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && (x === ANY || allowed.some((a) => a.value === x))) : [];
 
 /** What was saved, trusted only as far as its shape: anything unexpected falls back to no filter. */
 export function parseFilters(raw: string | null): Filters {

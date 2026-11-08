@@ -3,12 +3,17 @@ import { Button, Chip, Field, I, ICON_SIZE, Select } from "@/components";
 import { useDebounced } from "@/hooks";
 import { CommuteFilter, useCommuteLimits } from "../commute";
 import type { PropertyFilters } from "../lib";
-import { BAND_OPTIONS, countFilters, FURNISH_OPTIONS, HAS_OPTIONS, resetFilters, useFilters } from "./store";
+import { ANY, BAND_OPTIONS, countFilters, FURNISH_OPTIONS, HAS_OPTIONS, resetFilters, useFilters } from "./store";
 
 const BEDS = [{ value: "", label: "Any beds" }, ...[0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: n === 0 ? "Studio+" : `${n}+ beds` }))];
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s.replace(/[£,\s]/g, ""))) ? undefined : Number(s.replace(/[£,\s]/g, "")));
 
-const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+/** Choosing a value drops "any"; choosing "any" (which means a value, whichever) replaces the others; choosing it again clears the group. */
+const toggle = (list: string[], value: string) => {
+  if (value === ANY) return list.includes(ANY) ? [] : [ANY];
+  const rest = list.filter((x) => x !== ANY);
+  return rest.includes(value) ? rest.filter((x) => x !== value) : [...rest, value];
+};
 
 /** The filters as the API takes them, once typing has settled. The same for every panel, because the filters are shared. */
 export function useListingQuery(): { query: PropertyFilters; count: number } {
@@ -22,6 +27,21 @@ export function useListingQuery(): { query: PropertyFilters; count: number } {
   return { query, count: useMemo(() => countFilters(f), [f]) };
 }
 
+/** How many filters are on, as a line that is always there ("No filters" when none), so the layout does not shift. */
+export function filterSummary(count: number): string {
+  return count === 0 ? "No filters" : `${count} filter${count === 1 ? "" : "s"} on`;
+}
+
+/** Clears every filter, in both Properties and Map. Always shown, and disabled when there is nothing to clear. */
+export function ClearFilters() {
+  const [f] = useFilters();
+  return (
+    <Button variant="ghost" size="sm" disabled={countFilters(f) === 0} onClick={resetFilters} title="Clear every filter, in both Properties and Map">
+      <I.reset size={ICON_SIZE} /> Clear filters
+    </Button>
+  );
+}
+
 /**
  * The filter fields, shared by Properties and Map. They read and write one remembered set, so what you set in one panel is
  * already set in the other. A panel adds its own controls (sort, colour) around this.
@@ -29,7 +49,6 @@ export function useListingQuery(): { query: PropertyFilters; count: number } {
 export function ListingFilters() {
   const [f, set] = useFilters();
   const limits = useCommuteLimits();
-  const count = countFilters(f);
   return (
     <>
       <Field label="Search">
@@ -52,7 +71,7 @@ export function ListingFilters() {
         <div className="field">
           <span className="field-label">Council tax band</span>
           <div className="chips">
-            <Chip on={f.bands.length === 0} onClick={() => set({ bands: [] })}>Any</Chip>
+            <Chip on={f.bands.includes(ANY)} onClick={() => set({ bands: toggle(f.bands, ANY) })} title="Homes with a known band, whichever">Any</Chip>
             {BAND_OPTIONS.map((o) => (
               <Chip key={o.value} on={f.bands.includes(o.value)} onClick={() => set({ bands: toggle(f.bands, o.value) })}>{o.label}</Chip>
             ))}
@@ -61,7 +80,7 @@ export function ListingFilters() {
         <div className="field">
           <span className="field-label">Furnishing</span>
           <div className="chips">
-            <Chip on={f.furnish.length === 0} onClick={() => set({ furnish: [] })}>Any</Chip>
+            <Chip on={f.furnish.includes(ANY)} onClick={() => set({ furnish: toggle(f.furnish, ANY) })} title="Homes that state a furnishing, whichever">Any</Chip>
             {FURNISH_OPTIONS.map((o) => (
               <Chip key={o.value} on={f.furnish.includes(o.value)} onClick={() => set({ furnish: toggle(f.furnish, o.value) })}>{o.label}</Chip>
             ))}
@@ -70,20 +89,15 @@ export function ListingFilters() {
         <div className="field">
           <span className="field-label">Must have</span>
           <div className="chips">
-            <Chip on={f.has.length === 0} onClick={() => set({ has: [] })}>Any</Chip>
+            <Chip on={f.has.includes(ANY)} onClick={() => set({ has: toggle(f.has, ANY) })} title="Homes that mention at least one of these">Any</Chip>
             {HAS_OPTIONS.map((o) => (
               <Chip key={o.value} on={f.has.includes(o.value)} onClick={() => set({ has: toggle(f.has, o.value) })}>{o.label}</Chip>
             ))}
           </div>
         </div>
-        {count > 0 && (
-          <Button variant="ghost" size="sm" onClick={resetFilters} title="Clear every filter, in both Properties and Map">
-            <I.reset size={ICON_SIZE} /> Clear {count} filter{count === 1 ? "" : "s"}
-          </Button>
-        )}
       </div>
       <CommuteFilter limits={limits} />
-      {f.furnish.length > 0 && <div className="filters-wide muted small">Homes whose advert does not say how they are furnished are hidden while a furnishing is chosen.</div>}
+      {f.furnish.length > 0 && <div className="filters-wide muted small">Homes whose advert does not say how they are furnished are hidden while a furnishing (or Any) is chosen.</div>}
       {(f.bands.length > 0 || f.maxTax.trim() !== "") && <div className="filters-wide muted small">Homes whose council tax band is not known yet are hidden while a band or a council tax limit is set. Rent + council tax judges those homes on rent alone.</div>}
     </>
   );

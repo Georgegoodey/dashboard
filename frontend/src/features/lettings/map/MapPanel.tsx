@@ -11,7 +11,7 @@ import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Segmented, Select, Spa
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
 import { gbp, lettings, MapPoint } from "../lib";
 import { FURNISH_LABEL } from "../properties/keyInfo";
-import { FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import "./map.css";
 
 // Vite must bundle the map's web worker itself; without this the map fails with "Worker failed to load".
@@ -61,7 +61,7 @@ export default function MapPanel() {
   const [picked, setPicked] = useState<MapPoint | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
 
-  const { query: filters } = useListingQuery();        // the filters, shared with the Properties panel and remembered
+  const { query: filters, count } = useListingQuery();        // the filters, shared with the Properties panel and remembered
   const points = useQuery({
     queryKey: ["map-points", filters], queryFn: () => lettings.mapPoints(filters),
     placeholderData: keepPreviousData, refetchInterval: 60_000,
@@ -128,8 +128,9 @@ export default function MapPanel() {
     <Panel>
       <Toolbar>
         <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
-        <span className="muted">{total.toLocaleString("en-GB")} homes with a location</span>
+        <span className="muted">{total.toLocaleString("en-GB")} homes with a location · {filterSummary(count)}</span>
         <Spacer />
+        <ClearFilters />
         <Button variant="ghost" size="sm" onClick={() => points.refetch()}><I.rerun size={ICON_SIZE} /> Refresh</Button>
       </Toolbar>
       <FilterBar open={showFilters}>

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select, Spacer, StatStrip, Toolbar } from "@/components";
 import { useDebounced } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
-import { FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import { gbp, lettings, Property, PropertyFilters } from "../lib";
 import { bandLabel, keyTags } from "./keyInfo";
 import { PropertyDialog } from "./PropertyDialog";
@@ -54,10 +54,11 @@ export default function PropertiesPanel() {
 
   return (
     <Panel>
-      <StatStrip stats={[{ label: "Homes", value: total.toLocaleString("en-GB"), hint: count > 0 ? `${count} filter${count === 1 ? "" : "s"} on` : undefined }]} />
+      <StatStrip stats={[{ label: "Homes", value: total.toLocaleString("en-GB"), hint: filterSummary(count) }]} />
       <Toolbar>
         <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
         <Spacer />
+        <ClearFilters />
         <Button variant="ghost" size="sm" onClick={() => list.refetch()}>
           <I.rerun size={ICON_SIZE} /> Refresh
         </Button>

@@ -334,6 +334,7 @@ def test_filter_by_band_and_by_cost(client: TestClient, db: Database) -> None:
         return {r["id"] for r in res.json()["rows"]}
 
     assert found() == set(ids.values())
+    assert found(band="any") == {ids["b"], ids["e"]} and found(band=["Any", "B"]) == {ids["b"], ids["e"]}      # any: some band, whichever
     assert found(band="B") == {ids["b"]} and found(band=["b", "E"]) == {ids["b"], ids["e"]}          # unknown bands are hidden
     assert found(max_tax=70) == {ids["b"]} and found(max_tax=200) == {ids["b"], ids["e"]}
     assert found(max_total=2100) == {ids["b"], ids["e"], ids["none"]}                               # 2,067 / 2,055 / 1,900
@@ -362,3 +363,22 @@ def test_the_map_filters_and_carries_the_cost(client: TestClient, db: Database) 
     assert [p["id"] for p in points] == [ids["e"]]
     assert points[0]["council_tax_band"] == "E" and points[0]["council_tax_pcm"] == 104.73
     assert {p["id"] for p in client.get("/api/properties/map", params={"max_tax": 70}).json()["points"]} == {ids["b"]}
+
+
+@pytest.mark.integration
+def test_any_means_the_home_states_some_value_not_no_filter(client: TestClient, db: Database) -> None:
+    ids = {}
+    for name, furnished, text in (("f", "Furnished", "Pets allowed."), ("u", "Unfurnished", "A garden flat."), ("n", None, "A flat.")):
+        item = raw(name, address=f"{name} Road")
+        item.furnished, item.description = furnished, text
+        ids[name] = listings.insert_new(db, item)[1]
+
+    def found(**params: Any) -> set[int]:
+        res = client.get("/api/properties", params=params)
+        assert res.status_code == 200
+        return {r["id"] for r in res.json()["rows"]}
+
+    assert found() == set(ids.values())
+    assert found(furnish="any") == {ids["f"], ids["u"]}                    # states a furnishing, whichever
+    assert found(has="any") == {ids["f"], ids["u"]}                        # mentions at least one feature (pets / garden)
+    assert found(furnish="any", has="pets") == {ids["f"]}
