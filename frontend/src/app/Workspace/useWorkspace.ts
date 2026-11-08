@@ -6,13 +6,17 @@ import { defaultLayout, tab } from "./defaultLayout";
 
 const STORAGE_KEY = "dashboard.layout.v8";
 
-/** Saved layouts remember each tab's title; refresh them so renaming a panel in code shows up without resetting the layout. */
+/** Saved layouts remember each tab's title; refresh them so renaming a panel in code shows up without resetting the layout.
+ *  A tab for a panel that no longer exists is dropped, so a saved layout never shows an empty tab. */
 function withCurrentTitles(model: Model): Model {
+  const gone: string[] = [];
   model.visitNodes((n) => {
     if (!(n instanceof TabNode)) return;
     const panel = PANELS[n.getComponent() as PanelKey];
-    if (panel && n.getName() !== panel.title) model.doAction(Actions.renameTab(n.getId(), panel.title));
+    if (!panel) gone.push(n.getId());
+    else if (n.getName() !== panel.title) model.doAction(Actions.renameTab(n.getId(), panel.title));
   });
+  gone.forEach((id) => model.doAction(Actions.deleteTab(id)));
   return model;
 }
 

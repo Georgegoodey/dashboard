@@ -7,21 +7,49 @@
 .filters-chips { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-5); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .filters-toggle { display: none; }
+/* the Filters panel and the phone filter bar share these groups: a title over a grid of fields that wraps to the width it is given */
+.fl-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.fl-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.fl-title { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); border-bottom: var(--rule-w) solid var(--border); padding-bottom: var(--space-1); }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: var(--space-2) var(--space-3); align-items: end; }
+.fl-full { grid-column: 1 / -1; min-width: 0; }
+.fl-grid .field, .fl-grid .input, .fl-grid .select { min-width: 0; width: 100%; }
+.fl-stack { min-width: 0; }
+.sub-col > .scroll { overflow-x: hidden; }
+.fl-summary { font-size: 13px; }
+/* Sort and Order over the list of homes */
+.sort-bar { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); padding: var(--space-2) var(--space-3); }
 /* the home count, with how many filters are on beside it, and the filter buttons: one row */
-.list-head { display: flex; align-items: center; gap: var(--space-3); min-height: var(--bar-h); padding: var(--space-2) var(--space-4); flex-shrink: 0; border-bottom: var(--border-w) solid var(--border); }
-.list-count { display: flex; align-items: baseline; gap: var(--space-2); flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: var(--bar-h); padding: var(--space-2) var(--space-4); flex-shrink: 0; border-bottom: var(--border-w) solid var(--border); }
+.list-count { display: flex; align-items: baseline; gap: var(--space-2); flex: 1 1 140px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .list-count-n { font-size: 20px; line-height: 1.2; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .list-count-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
 .list-count-filters { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
 .list-count-filters::before { content: "·"; margin-right: var(--space-2); }
-.list-head-actions { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
+.list-head-actions { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; margin-left: auto; }
+/* a narrow panel (docked small beside others) drops the button words, whatever the screen width */
+@container panel (max-width: 480px) {
+  .list-head .btn-label, .toolbar .btn-label { display: none; }
+  .list-head-actions .btn, .toolbar .btn { padding-left: var(--space-2); padding-right: var(--space-2); }
+}
 
 /* phones: the bar folds away to leave room for the list or map; the toggle in the toolbar brings it back */
 @media (max-width: 720px) {
   .filters-toggle { display: inline-flex; }
   .filters:not(.filters-open) { display: none; }
-  .filters { padding: var(--space-3); grid-template-columns: 1fr 1fr; }
+  /* the bar scrolls on its own, so a small phone can still reach every field and the list keeps some room below it */
+  .filters { padding: var(--space-3); grid-template-columns: 1fr 1fr; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .filters-open { border-bottom-width: var(--border-w); }
   .list-head { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
   .list-head .btn-label, .toolbar .btn-label { display: none; }         /* Clear filters and Refresh shrink to their icons */
   .list-head-actions .btn, .toolbar .btn { padding-left: var(--space-2); padding-right: var(--space-2); }
+}
+@media (max-width: 380px) {
+  .filters { padding: var(--space-2); grid-template-columns: 1fr; max-height: 55dvh; }
+  .fl-grid { grid-template-columns: 1fr 1fr; }
+  .list-count-label { display: none; }
+  .list-count-n { font-size: 17px; }
+  .list-count-filters::before { margin-right: var(--space-1); }
+  .list-head { gap: var(--space-1); padding: var(--space-1) var(--space-2); }
+  .list-head-actions { gap: 0; }
 }

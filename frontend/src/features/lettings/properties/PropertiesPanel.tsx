@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select, Spacer } from "@/components";
-import { useDebounced } from "@/hooks";
+import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select, Spacer, SubLayout } from "@/components";
+import { MOBILE_QUERY, useDebounced, useMediaQuery } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
-import { ClearFilters, filterSummary, FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterBar, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import { gbp, lettings, Property, PropertyFilters } from "../lib";
 import { bandLabel, keyTags } from "./keyInfo";
 import { PropertyDialog } from "./PropertyDialog";
@@ -30,6 +30,7 @@ export default function PropertiesPanel() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Property | null>(null);
   const [showFilters, setShowFilters] = useState(false); // phones only: the filters fold away to leave room for the list
+  const phone = useMediaQuery(MOBILE_QUERY);              // on a phone the filters fold above the list; on a wide screen they are a pane beside it
   const commute = useCommuteLimits();
   const { query, count } = useListingQuery();        // the filters, shared with the map and remembered
 
@@ -52,6 +53,77 @@ export default function PropertiesPanel() {
   const rows = list.data?.rows ?? [];
   const total = list.data?.total ?? 0;
 
+  const sortFields = (
+    <>
+      <Field label="Sort">
+        <Select value={sortKey} onChange={setSort} options={sorts} />
+      </Field>
+      <Field label="Order">
+        <Select<"asc" | "desc"> value={order} onChange={setOrder} options={[{ value: "asc", label: "Low to high" }, { value: "desc", label: "High to low" }]} />
+      </Field>
+    </>
+  );
+  const homes = (
+    <>
+        {health.data && !health.data.database_ok && <Note kind="error">Database unavailable: {health.data.database_error || "is Docker running?"} Start it with: docker compose up -d db</Note>}
+        {list.error && <Note kind="error">{list.error.message}</Note>}
+        <Scroll>
+          {rows.length === 0 && !list.isPending && <Empty>No homes match. {total === 0 ? (count > 0 ? "Try clearing a filter." : "Run a search job in the Jobs panel to fetch some.") : ""}</Empty>}
+          {rows.length > 0 && (
+            <div className="table-wrap">
+              <table className="table props">
+                <thead>
+                  <tr>
+                    <th>Address</th><th className="num">Rent</th><th>Beds</th><th className="num hide-sm" title="Council tax per month, and its band">Tax</th><th className="num hide-sm">vs median</th>
+                    {commute.active.map((pt) => <th key={pt.id} className="num hide-sm" title={`Minutes to ${pt.label}`}>{pt.label}</th>)}
+                    <th className="num hide-sm">Days</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((p: Property) => {
+                    const band = bandLabel(p);
+                    const tags = [...keyTags(p), ...(band ? [`Council tax ${band}${p.council_tax_pcm != null ? ` · ${gbp(p.council_tax_pcm)}/mo` : ""}`] : [])];
+                    return (
+                      <tr key={p.id} className={`clickable${selected?.id === p.id ? " open" : ""}`} tabIndex={0}
+                        onClick={() => setSelected(p)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(p); }}>
+                        <td>
+                          <div className="addr">{p.address}</div>
+                          <div className="muted small">{[p.postcode ?? p.outcode, p.borough, p.property_type].filter(Boolean).join(" · ")}</div>
+                          {tags.length > 0 && <div className="row-tags">{tags.map((t) => <span key={t} className="pd-tag">{t}</span>)}</div>}
+                        </td>
+                        <td className="num">
+                          <b>{gbp(p.rent_pcm)}</b>{p.price_changes > 0 && <span className="muted small"> ({p.price_changes}↕)</span>}
+                          {p.council_tax_pcm != null && p.rent_pcm != null && <div className="muted small" title="Rent plus council tax">{gbp(Number(p.rent_pcm) + Number(p.council_tax_pcm))} with tax</div>}
+                        </td>
+                        <td>{p.bedrooms === 0 ? "Studio" : p.bedrooms ?? "–"}{p.bathrooms ? ` / ${p.bathrooms}` : ""}</td>
+                        <td className="num hide-sm" title={band ?? undefined}>
+                          {p.council_tax_pcm != null ? <>{gbp(p.council_tax_pcm)}<div className="muted small">{band}</div></> : <span className="muted">{band ?? "–"}</span>}
+                        </td>
+                        <td className="num hide-sm"><VsMedian pct={p.rent_vs_median_pct} /></td>
+                        {commute.active.map((pt) => (
+                          <td key={pt.id} className="num hide-sm"
+                            title={pt.journeys.filter((j) => j.enabled).map((j) => describeJourney(j, pt.label)).join("\n")}>
+                            {minutesText(p.commutes, pt.id)}
+                          </td>
+                        ))}
+                        <td className="num hide-sm">{p.days_on_market}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Scroll>
+        <div className="footer">
+          <span className="muted">{total === 0 ? "" : `${page * PAGE + 1}–${Math.min((page + 1) * PAGE, total)} of ${total.toLocaleString()}`}</span>
+          <Spacer />
+          <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+          <Button variant="ghost" size="sm" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>Next</Button>
+        </div>
+    </>
+  );
+
   return (
     <Panel>
       <div className="list-head">
@@ -68,71 +140,20 @@ export default function PropertiesPanel() {
           </Button>
         </div>
       </div>
-      <FilterBar open={showFilters}>
-        <ListingFilters />
-        <Field label="Sort">
-          <Select value={sortKey} onChange={setSort} options={sorts} />
-        </Field>
-        <Field label="Order">
-          <Select<"asc" | "desc"> value={order} onChange={setOrder} options={[{ value: "asc", label: "Low to high" }, { value: "desc", label: "High to low" }]} />
-        </Field>
-      </FilterBar>
-      {health.data && !health.data.database_ok && <Note kind="error">Database unavailable: {health.data.database_error || "is Docker running?"} Start it with: docker compose up -d db</Note>}
-      {list.error && <Note kind="error">{list.error.message}</Note>}
-      <Scroll>
-        {rows.length === 0 && !list.isPending && <Empty>No homes match. {total === 0 ? (count > 0 ? "Try clearing a filter." : "Run a search job in the Jobs panel to fetch some.") : ""}</Empty>}
-        {rows.length > 0 && (
-          <div className="table-wrap">
-            <table className="table props">
-              <thead>
-                <tr>
-                  <th>Address</th><th className="num">Rent</th><th>Beds</th><th className="num hide-sm" title="Council tax per month, and its band">Tax</th><th className="num hide-sm">vs median</th>
-                  {commute.active.map((pt) => <th key={pt.id} className="num hide-sm" title={`Minutes to ${pt.label}`}>{pt.label}</th>)}
-                  <th className="num hide-sm">Days</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p: Property) => {
-                  const band = bandLabel(p);
-                  const tags = [...keyTags(p), ...(band ? [`Council tax ${band}${p.council_tax_pcm != null ? ` · ${gbp(p.council_tax_pcm)}/mo` : ""}`] : [])];
-                  return (
-                    <tr key={p.id} className={`clickable${selected?.id === p.id ? " open" : ""}`} tabIndex={0}
-                      onClick={() => setSelected(p)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(p); }}>
-                      <td>
-                        <div className="addr">{p.address}</div>
-                        <div className="muted small">{[p.postcode ?? p.outcode, p.borough, p.property_type].filter(Boolean).join(" · ")}</div>
-                        {tags.length > 0 && <div className="row-tags">{tags.map((t) => <span key={t} className="pd-tag">{t}</span>)}</div>}
-                      </td>
-                      <td className="num">
-                        <b>{gbp(p.rent_pcm)}</b>{p.price_changes > 0 && <span className="muted small"> ({p.price_changes}↕)</span>}
-                        {p.council_tax_pcm != null && p.rent_pcm != null && <div className="muted small" title="Rent plus council tax">{gbp(Number(p.rent_pcm) + Number(p.council_tax_pcm))} with tax</div>}
-                      </td>
-                      <td>{p.bedrooms === 0 ? "Studio" : p.bedrooms ?? "–"}{p.bathrooms ? ` / ${p.bathrooms}` : ""}</td>
-                      <td className="num hide-sm" title={band ?? undefined}>
-                        {p.council_tax_pcm != null ? <>{gbp(p.council_tax_pcm)}<div className="muted small">{band}</div></> : <span className="muted">{band ?? "–"}</span>}
-                      </td>
-                      <td className="num hide-sm"><VsMedian pct={p.rent_vs_median_pct} /></td>
-                      {commute.active.map((pt) => (
-                        <td key={pt.id} className="num hide-sm"
-                          title={pt.journeys.filter((j) => j.enabled).map((j) => describeJourney(j, pt.label)).join("\n")}>
-                          {minutesText(p.commutes, pt.id)}
-                        </td>
-                      ))}
-                      <td className="num hide-sm">{p.days_on_market}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Scroll>
-      <div className="footer">
-        <span className="muted">{total === 0 ? "" : `${page * PAGE + 1}–${Math.min((page + 1) * PAGE, total)} of ${total.toLocaleString()}`}</span>
-        <Spacer />
-        <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
-        <Button variant="ghost" size="sm" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>Next</Button>
-      </div>
+      {phone ? (
+        <>
+          <FilterBar open={showFilters}>
+            <ListingFilters />
+            {sortFields}
+          </FilterBar>
+          {homes}
+        </>
+      ) : (
+        <SubLayout id="properties" panes={[
+          { key: "filters", title: "Filters", weight: 30, content: <FiltersPane /> },
+          { key: "homes", title: "Homes", weight: 70, content: <div className="sub-col"><div className="filters sort-bar">{sortFields}</div>{homes}</div> },
+        ]} />
+      )}
       {selected && <PropertyDialog row={selected} onClose={() => setSelected(null)} />}
     </Panel>
   );

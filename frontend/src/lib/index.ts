@@ -1,2 +1,2 @@
 export { jsonInit, request } from "./http";
-export { storage } from "./storage";
+export { sessionStore, storage } from "./storage";

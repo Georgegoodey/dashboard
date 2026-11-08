@@ -7,11 +7,12 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Segmented, Select, Spacer, Toolbar } from "@/components";
+import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Segmented, Select, Spacer, SubLayout, Toolbar } from "@/components";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
 import { gbp, lettings, MapPoint } from "../lib";
 import { FURNISH_LABEL } from "../properties/keyInfo";
-import { ClearFilters, filterSummary, FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterBar, FilterGroup, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import "./map.css";
 
 // Vite must bundle the map's web worker itself; without this the map fails with "Worker failed to load".
@@ -58,6 +59,7 @@ export default function MapPanel() {
   const [journeyPick, setJourneyPick] = useState(LONGEST);
   const commute = useCommuteLimits();
   const [showFilters, setShowFilters] = useState(false); // phones only: the filter bar folds away to leave room for the map
+  const phone = useMediaQuery(MOBILE_QUERY);              // on a wide screen the shared filters are their own panel
   const [picked, setPicked] = useState<MapPoint | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
 
@@ -124,16 +126,8 @@ export default function MapPanel() {
 
   const total = points.data?.total ?? 0;
 
-  return (
-    <Panel>
-      <Toolbar>
-        <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
-        <span className="list-count"><b className="list-count-n">{total.toLocaleString("en-GB")}</b> <span className="list-count-label">on the map</span> <span className="list-count-filters">{filterSummary(count)}</span></span>
-        <Spacer />
-        <ClearFilters />
-        <Button variant="ghost" size="sm" onClick={() => points.refetch()} title="Refresh"><I.rerun size={ICON_SIZE} /> <span className="btn-label">Refresh</span></Button>
-      </Toolbar>
-      <FilterBar open={showFilters}>
+  const colourFields = (
+    <>
         <Field label="Colour by"><Segmented value={mode} onChange={setMode} options={MODES} /></Field>
         {mode === "value" || commute.active.length === 0 ? (
           <Field label="Value"><Select value={valueKey} onChange={setValueKey} options={VALUES} /></Field>
@@ -150,8 +144,10 @@ export default function MapPanel() {
             )}
           </>
         )}
-        <ListingFilters />
-      </FilterBar>
+    </>
+  );
+  const mapView = (
+    <>
       {points.error && <Note kind="error">{points.error.message}</Note>}
       {mapError && <Note kind="error">Could not load the map tiles ({mapError}). Check your internet connection.</Note>}
       <div className="map-wrap">
@@ -215,6 +211,34 @@ export default function MapPanel() {
           <div className="legend-nodata"><span className="dot" /> no value</div>
         </div>
       </div>
+    </>
+  );
+
+  return (
+    <Panel>
+      <Toolbar>
+        <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
+        <span className="list-count"><b className="list-count-n">{total.toLocaleString("en-GB")}</b> <span className="list-count-label">on the map</span> <span className="list-count-filters">{filterSummary(count)}</span></span>
+        <Spacer />
+        <ClearFilters />
+        <Button variant="ghost" size="sm" onClick={() => points.refetch()} title="Refresh"><I.rerun size={ICON_SIZE} /> <span className="btn-label">Refresh</span></Button>
+      </Toolbar>
+      {phone ? (
+        <>
+          <FilterBar open={showFilters}>
+            {colourFields}
+            <ListingFilters />
+          </FilterBar>
+          {mapView}
+        </>
+      ) : (
+        <SubLayout id="map" panes={[
+          { key: "filters", title: "Filters", weight: 30, content: (
+            <FiltersPane extra={<FilterGroup title="Colour"><div className="fl-full fl-stack">{colourFields}</div></FilterGroup>} />
+          ) },
+          { key: "map", title: "Map", weight: 70, content: <div className="sub-col">{mapView}</div> },
+        ]} />
+      )}
     </Panel>
   );
 }

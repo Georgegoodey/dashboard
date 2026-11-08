@@ -1,0 +1,4 @@
+/* FlexLayout fills its parent, so the wrapper is what takes the room left in the panel */
+.sublayout { position: relative; flex: 1; min-height: 0; }
+/* a pane's content: a column that fills the pane (a table scroller or the map takes what is left) */
+.sub-col { display: flex; flex-direction: column; height: 100%; min-height: 0; }

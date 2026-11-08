@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { ReactNode } from "react";
 import { Button, Chip, Field, I, ICON_SIZE, Select } from "@/components";
 import { useDebounced } from "@/hooks";
 import { CommuteFilter, useCommuteLimits } from "../commute";
@@ -42,34 +43,50 @@ export function ClearFilters() {
   );
 }
 
+/** A titled group of filter fields. In a narrow panel the fields wrap to fit; in the phone's filter bar the group spans the row. */
+export function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="fl-group filters-wide">
+      <h3 className="fl-title">{title}</h3>
+      <div className="fl-grid">{children}</div>
+    </section>
+  );
+}
+
 /**
- * The filter fields, shared by Properties and Map. They read and write one remembered set, so what you set in one panel is
- * already set in the other. A panel adds its own controls (sort, colour) around this.
+ * The filter fields, shared by the Filters panel (a desktop panel that can be moved and resized like any other) and by the
+ * phone's filter bar. They read and write one remembered set, so what you set in one place is set everywhere.
  */
 export function ListingFilters() {
   const [f, set] = useFilters();
   const limits = useCommuteLimits();
   return (
     <>
-      <Field label="Search">
-        <input className="input" placeholder="address or headline" value={f.q} onChange={(e) => set({ q: e.target.value })} />
-      </Field>
-      <Field label="Bedrooms"><Select value={f.minBeds} onChange={(minBeds) => set({ minBeds })} options={BEDS} /></Field>
-      <Field label="Min rent £/month">
-        <input className="input" inputMode="numeric" placeholder="any" value={f.minRent} onChange={(e) => set({ minRent: e.target.value })} />
-      </Field>
-      <Field label="Max rent £/month">
-        <input className="input" inputMode="numeric" placeholder="any" value={f.maxRent} onChange={(e) => set({ maxRent: e.target.value })} />
-      </Field>
-      <Field label="Max rent + council tax £/month">
-        <input className="input" inputMode="numeric" placeholder="any" value={f.maxTotal} onChange={(e) => set({ maxTotal: e.target.value })} />
-      </Field>
-      <Field label="Max council tax £/month">
-        <input className="input" inputMode="numeric" placeholder="any" value={f.maxTax} onChange={(e) => set({ maxTax: e.target.value })} />
-      </Field>
-      <div className="filters-wide filters-chips">
-        <div className="field">
-          <span className="field-label">Council tax band</span>
+      <FilterGroup title="Find">
+        <div className="fl-full">
+          <Field label="Search">
+            <input className="input" placeholder="address or headline" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+          </Field>
+        </div>
+        <Field label="Bedrooms"><Select value={f.minBeds} onChange={(minBeds) => set({ minBeds })} options={BEDS} /></Field>
+      </FilterGroup>
+      <FilterGroup title="Rent £/month">
+        <Field label="Min">
+          <input className="input" inputMode="numeric" placeholder="any" value={f.minRent} onChange={(e) => set({ minRent: e.target.value })} />
+        </Field>
+        <Field label="Max">
+          <input className="input" inputMode="numeric" placeholder="any" value={f.maxRent} onChange={(e) => set({ maxRent: e.target.value })} />
+        </Field>
+        <Field label="Max rent + tax">
+          <input className="input" inputMode="numeric" placeholder="any" value={f.maxTotal} onChange={(e) => set({ maxTotal: e.target.value })} />
+        </Field>
+      </FilterGroup>
+      <FilterGroup title="Council tax">
+        <Field label="Max £/month">
+          <input className="input" inputMode="numeric" placeholder="any" value={f.maxTax} onChange={(e) => set({ maxTax: e.target.value })} />
+        </Field>
+        <div className="fl-full field">
+          <span className="field-label">Band</span>
           <div className="chips">
             <Chip on={f.bands.includes(ANY)} onClick={() => set({ bands: toggle(f.bands, ANY) })} title="Homes with a known band, whichever">Any</Chip>
             {BAND_OPTIONS.map((o) => (
@@ -77,7 +94,12 @@ export function ListingFilters() {
             ))}
           </div>
         </div>
-        <div className="field">
+        {(f.bands.length > 0 || f.maxTax.trim() !== "") && (
+          <div className="fl-full muted small">Homes whose band is not known yet are hidden while a band or a council tax limit is set. Rent + tax judges those on rent alone.</div>
+        )}
+      </FilterGroup>
+      <FilterGroup title="Home">
+        <div className="fl-full field">
           <span className="field-label">Furnishing</span>
           <div className="chips">
             <Chip on={f.furnish.includes(ANY)} onClick={() => set({ furnish: toggle(f.furnish, ANY) })} title="Homes that state a furnishing, whichever">Any</Chip>
@@ -86,7 +108,8 @@ export function ListingFilters() {
             ))}
           </div>
         </div>
-        <div className="field">
+        {f.furnish.length > 0 && <div className="fl-full muted small">Homes whose advert does not say how they are furnished are hidden while a furnishing (or Any) is chosen.</div>}
+        <div className="fl-full field">
           <span className="field-label">Must have</span>
           <div className="chips">
             <Chip on={f.has.includes(ANY)} onClick={() => set({ has: toggle(f.has, ANY) })} title="Homes that mention at least one of these">Any</Chip>
@@ -95,11 +118,10 @@ export function ListingFilters() {
             ))}
           </div>
         </div>
-      </div>
-      <CommuteFilter limits={limits} />
-      {f.furnish.length > 0 && <div className="filters-wide muted small">Homes whose advert does not say how they are furnished are hidden while a furnishing (or Any) is chosen.</div>}
-      {(f.bands.length > 0 || f.maxTax.trim() !== "") && <div className="filters-wide muted small">Homes whose council tax band is not known yet are hidden while a band or a council tax limit is set. Rent + council tax judges those homes on rent alone.</div>}
+      </FilterGroup>
+      <FilterGroup title="Commute">
+        <div className="fl-full"><CommuteFilter limits={limits} /></div>
+      </FilterGroup>
     </>
   );
 }
-
