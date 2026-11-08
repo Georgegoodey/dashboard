@@ -3,7 +3,7 @@ import { Button, Chip, Field, I, ICON_SIZE, Select } from "@/components";
 import { useDebounced } from "@/hooks";
 import { CommuteFilter, useCommuteLimits } from "../commute";
 import type { PropertyFilters } from "../lib";
-import { countFilters, FURNISH_OPTIONS, HAS_OPTIONS, resetFilters, useFilters } from "./store";
+import { BAND_OPTIONS, countFilters, FURNISH_OPTIONS, HAS_OPTIONS, resetFilters, useFilters } from "./store";
 
 const BEDS = [{ value: "", label: "Any beds" }, ...[0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: n === 0 ? "Studio+" : `${n}+ beds` }))];
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s.replace(/[£,\s]/g, ""))) ? undefined : Number(s.replace(/[£,\s]/g, "")));
@@ -17,6 +17,7 @@ export function useListingQuery(): { query: PropertyFilters; count: number } {
   const query = useDebounced<PropertyFilters>({
     q: f.q.trim() || undefined, min_beds: num(f.minBeds), min_rent: num(f.minRent), max_rent: num(f.maxRent),
     furnish: f.furnish.length ? f.furnish : undefined, has: f.has.length ? f.has : undefined, commute: params,
+    band: f.bands.length ? f.bands : undefined, max_tax: num(f.maxTax), max_total: num(f.maxTotal),
   });
   return { query, count: useMemo(() => countFilters(f), [f]) };
 }
@@ -41,7 +42,21 @@ export function ListingFilters() {
       <Field label="Max rent £/month">
         <input className="input" inputMode="numeric" placeholder="any" value={f.maxRent} onChange={(e) => set({ maxRent: e.target.value })} />
       </Field>
+      <Field label="Max rent + council tax £/month">
+        <input className="input" inputMode="numeric" placeholder="any" value={f.maxTotal} onChange={(e) => set({ maxTotal: e.target.value })} />
+      </Field>
+      <Field label="Max council tax £/month">
+        <input className="input" inputMode="numeric" placeholder="any" value={f.maxTax} onChange={(e) => set({ maxTax: e.target.value })} />
+      </Field>
       <div className="filters-wide filters-chips">
+        <div className="field">
+          <span className="field-label">Council tax band</span>
+          <div className="chips">
+            {BAND_OPTIONS.map((o) => (
+              <Chip key={o.value} on={f.bands.includes(o.value)} onClick={() => set({ bands: toggle(f.bands, o.value) })}>{o.label}</Chip>
+            ))}
+          </div>
+        </div>
         <div className="field">
           <span className="field-label">Furnishing</span>
           <div className="chips">
@@ -66,6 +81,7 @@ export function ListingFilters() {
       </div>
       <CommuteFilter limits={limits} />
       {f.furnish.length > 0 && <div className="filters-wide muted small">Homes whose advert does not say how they are furnished are hidden while a furnishing is chosen.</div>}
+      {(f.bands.length > 0 || f.maxTax.trim() !== "") && <div className="filters-wide muted small">Homes whose council tax band is not known yet are hidden while a band or a council tax limit is set. Rent + council tax judges those homes on rent alone.</div>}
     </>
   );
 }

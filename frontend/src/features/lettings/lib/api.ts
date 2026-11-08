@@ -65,6 +65,11 @@ export type PropertyFilters = {
   furnish?: string[];
   /** Features the home must mention: pets, bills, garden, parking, balcony. */
   has?: string[];
+  /** Council tax bands A to H (a home whose band is unknown is hidden). */
+  band?: string[];
+  /** Most council tax per month (unknown band: hidden), and most rent plus council tax per month (unknown band: rent alone). */
+  max_tax?: number;
+  max_total?: number;
   sort?: string;
   order?: "asc" | "desc";
   limit?: number;
@@ -74,7 +79,7 @@ export type PropertyFilters = {
 export type MapPoint = {
   id: number; lat: number; lon: number; address: string | null; url: string | null; rent_pcm: number | null;
   bedrooms: number | null; borough: string | null; rent_vs_median_pct: number | null; days_on_market: number;
-  commutes: RouteSummary[]; furnish_type: Furnishing | null;
+  commutes: RouteSummary[]; furnish_type: Furnishing | null; council_tax_band: string | null; council_tax_pcm: number | null;
 };
 
 export type PropertyDetail = {

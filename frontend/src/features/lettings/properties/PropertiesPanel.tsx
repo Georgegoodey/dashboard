@@ -15,6 +15,8 @@ const SORTS = [
   { value: "rent", label: "Rent" },
   { value: "vs_median", label: "Rent vs median" },
   { value: "bedrooms", label: "Bedrooms" },
+  { value: "tax", label: "Council tax" },
+  { value: "total", label: "Rent + council tax" },
 ];
 
 function VsMedian({ pct }: { pct: number | null }) {
@@ -78,7 +80,7 @@ export default function PropertiesPanel() {
             <table className="table props">
               <thead>
                 <tr>
-                  <th>Address</th><th className="num">Rent</th><th>Beds</th><th className="num hide-sm">vs median</th>
+                  <th>Address</th><th className="num">Rent</th><th>Beds</th><th className="num hide-sm" title="Council tax per month, and its band">Tax</th><th className="num hide-sm">vs median</th>
                   {commute.active.map((pt) => <th key={pt.id} className="num hide-sm" title={`Minutes to ${pt.label}`}>{pt.label}</th>)}
                   <th className="num hide-sm">Days</th>
                 </tr>
@@ -95,8 +97,14 @@ export default function PropertiesPanel() {
                         <div className="muted small">{[p.postcode ?? p.outcode, p.borough, p.property_type].filter(Boolean).join(" · ")}</div>
                         {tags.length > 0 && <div className="row-tags">{tags.map((t) => <span key={t} className="pd-tag">{t}</span>)}</div>}
                       </td>
-                      <td className="num"><b>{gbp(p.rent_pcm)}</b>{p.price_changes > 0 && <span className="muted small"> ({p.price_changes}↕)</span>}</td>
+                      <td className="num">
+                        <b>{gbp(p.rent_pcm)}</b>{p.price_changes > 0 && <span className="muted small"> ({p.price_changes}↕)</span>}
+                        {p.council_tax_pcm != null && p.rent_pcm != null && <div className="muted small" title="Rent plus council tax">{gbp(Number(p.rent_pcm) + Number(p.council_tax_pcm))} with tax</div>}
+                      </td>
                       <td>{p.bedrooms === 0 ? "Studio" : p.bedrooms ?? "–"}{p.bathrooms ? ` / ${p.bathrooms}` : ""}</td>
+                      <td className="num hide-sm" title={band ?? undefined}>
+                        {p.council_tax_pcm != null ? <>{gbp(p.council_tax_pcm)}<div className="muted small">{band}</div></> : <span className="muted">{band ?? "–"}</span>}
+                      </td>
                       <td className="num hide-sm"><VsMedian pct={p.rent_vs_median_pct} /></td>
                       {commute.active.map((pt) => (
                         <td key={pt.id} className="num hide-sm"

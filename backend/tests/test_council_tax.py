@@ -1,5 +1,6 @@
 """Council tax: the band stated in adverts, the VOA lookup (reading, matching, the job) and the charges in v_properties."""
 import csv
+from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,9 +8,12 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
+from app.core.config import Settings
 from app.db.database import Database
 from app.jobs.tasks import voa_bands
+from app.main import create_app
 from app.repositories import council_tax, listings
 from app.services import voa
 from app.services.voa import Entry, Lookup, Voa, match, parse_results
@@ -298,3 +302,63 @@ def test_the_agent_schema_documents_the_council_tax_columns(db: Database) -> Non
     home(db, "1", "1 A Road", "SW1A 1AA", description="Council Tax Band D")
     text = SchemaContext(db).text()
     assert "council_tax_band" in text and "council_tax_pcm" in text and "VOA" in text
+
+
+# ── filtering and sorting by council tax ────────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def client(settings: Settings, db: Database) -> Iterator[TestClient]:
+    with TestClient(create_app(settings)) as c:
+        yield c
+
+
+def priced_homes(db: Database) -> dict[str, int]:
+    """Wandsworth homes: band B (800 a year, 67 a month) at 2,000, band E (1,257, 105) at 1,950, and one with no band at 1,900."""
+    ids = {}
+    for name, rent, text in (("b", "2000", "Council Tax Band B"), ("e", "1950", "Council Tax Band E"), ("none", "1900", None)):
+        item = raw(name, rent=rent, address=f"{name} Road")
+        item.description = text
+        _, pid = listings.insert_new(db, item)
+        db.execute("UPDATE properties SET borough = 'Wandsworth' WHERE id = %s", (pid,))
+        ids[name] = pid
+    return ids
+
+
+@pytest.mark.integration
+def test_filter_by_band_and_by_cost(client: TestClient, db: Database) -> None:
+    ids = priced_homes(db)
+
+    def found(**params: Any) -> set[int]:
+        res = client.get("/api/properties", params=params)
+        assert res.status_code == 200
+        return {r["id"] for r in res.json()["rows"]}
+
+    assert found() == set(ids.values())
+    assert found(band="B") == {ids["b"]} and found(band=["b", "E"]) == {ids["b"], ids["e"]}          # unknown bands are hidden
+    assert found(max_tax=70) == {ids["b"]} and found(max_tax=200) == {ids["b"], ids["e"]}
+    assert found(max_total=2100) == {ids["b"], ids["e"], ids["none"]}                               # 2,067 / 2,055 / 1,900
+    assert found(max_total=2060) == {ids["e"], ids["none"]}                                         # B is 2,067; the unknown is judged on rent
+    assert found(max_total=1950) == {ids["none"]}
+    assert found(band="E", max_total=2060) == {ids["e"]}
+    assert client.get("/api/properties", params={"band": "Z"}).status_code == 400
+
+
+@pytest.mark.integration
+def test_sort_by_council_tax_and_by_rent_plus_tax(client: TestClient, db: Database) -> None:
+    ids = priced_homes(db)
+
+    def order(sort: str, direction: str = "asc") -> list[int]:
+        return [r["id"] for r in client.get("/api/properties", params={"sort": sort, "order": direction}).json()["rows"]]
+
+    assert order("tax") == [ids["b"], ids["e"], ids["none"]]                      # the unknown goes last either way
+    assert order("tax", "desc") == [ids["e"], ids["b"], ids["none"]]
+    assert order("total") == [ids["none"], ids["e"], ids["b"]]                    # 1,900, 2,055, 2,067
+
+
+@pytest.mark.integration
+def test_the_map_filters_and_carries_the_cost(client: TestClient, db: Database) -> None:
+    ids = priced_homes(db)
+    points = client.get("/api/properties/map", params={"band": "E"}).json()["points"]
+    assert [p["id"] for p in points] == [ids["e"]]
+    assert points[0]["council_tax_band"] == "E" and points[0]["council_tax_pcm"] == 104.73
+    assert {p["id"] for p in client.get("/api/properties/map", params={"max_tax": 70}).json()["points"]} == {ids["b"]}

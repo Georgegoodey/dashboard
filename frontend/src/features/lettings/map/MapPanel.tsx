@@ -192,6 +192,7 @@ export default function MapPanel() {
                   <div key={pt.id} className="small">{pt.label} {minutesText(picked.commutes, pt.id)}</div>
                 ))}
                 {picked.furnish_type && <div className="small">{FURNISH_LABEL[picked.furnish_type]}</div>}
+                {picked.council_tax_band && <div className="small">Council tax band {picked.council_tax_band}{picked.council_tax_pcm != null ? `, ${gbp(picked.council_tax_pcm)} a month` : ""}</div>}
                 {picked.rent_vs_median_pct != null && <div className="small">{picked.rent_vs_median_pct > 0 ? "+" : ""}{picked.rent_vs_median_pct}% vs borough median</div>}
                 {picked.url && (
                   <a href={picked.url} target="_blank" rel="noopener noreferrer" aria-label="Open advert in a new tab">
