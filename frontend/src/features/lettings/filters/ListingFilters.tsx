@@ -37,7 +37,7 @@ export function ClearFilters() {
   const [f] = useFilters();
   return (
     <Button variant="ghost" size="sm" disabled={countFilters(f) === 0} onClick={resetFilters} title="Clear every filter, in both Properties and Map">
-      <I.reset size={ICON_SIZE} /> Clear filters
+      <I.reset size={ICON_SIZE} /> <span className="btn-label">Clear filters</span>
     </Button>
   );
 }

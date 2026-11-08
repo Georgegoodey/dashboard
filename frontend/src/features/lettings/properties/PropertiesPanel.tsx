@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select, Spacer, StatStrip, Toolbar } from "@/components";
+import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select, Spacer } from "@/components";
 import { useDebounced } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
 import { ClearFilters, filterSummary, FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
@@ -54,15 +54,20 @@ export default function PropertiesPanel() {
 
   return (
     <Panel>
-      <StatStrip stats={[{ label: "Homes", value: total.toLocaleString("en-GB"), hint: filterSummary(count) }]} />
-      <Toolbar>
-        <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
-        <Spacer />
-        <ClearFilters />
-        <Button variant="ghost" size="sm" onClick={() => list.refetch()}>
-          <I.rerun size={ICON_SIZE} /> Refresh
-        </Button>
-      </Toolbar>
+      <div className="list-head">
+        <div className="list-count">
+          <b className="list-count-n">{total.toLocaleString("en-GB")}</b>
+          <span className="list-count-label">homes</span>
+          <span className="list-count-filters">{filterSummary(count)}</span>
+        </div>
+        <div className="list-head-actions">
+          <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
+          <ClearFilters />
+          <Button variant="ghost" size="sm" onClick={() => list.refetch()} title="Refresh">
+            <I.rerun size={ICON_SIZE} /> <span className="btn-label">Refresh</span>
+          </Button>
+        </div>
+      </div>
       <FilterBar open={showFilters}>
         <ListingFilters />
         <Field label="Sort">

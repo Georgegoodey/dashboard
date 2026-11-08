@@ -7,10 +7,21 @@
 .filters-chips { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-5); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .filters-toggle { display: none; }
+/* the home count, with how many filters are on beside it, and the filter buttons: one row */
+.list-head { display: flex; align-items: center; gap: var(--space-3); min-height: var(--bar-h); padding: var(--space-2) var(--space-4); flex-shrink: 0; border-bottom: var(--border-w) solid var(--border); }
+.list-count { display: flex; align-items: baseline; gap: var(--space-2); flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.list-count-n { font-size: 20px; line-height: 1.2; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.list-count-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.list-count-filters { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.list-count-filters::before { content: "·"; margin-right: var(--space-2); }
+.list-head-actions { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
 
 /* phones: the bar folds away to leave room for the list or map; the toggle in the toolbar brings it back */
 @media (max-width: 720px) {
   .filters-toggle { display: inline-flex; }
   .filters:not(.filters-open) { display: none; }
   .filters { padding: var(--space-3); grid-template-columns: 1fr 1fr; }
+  .list-head { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+  .list-head .btn-label, .toolbar .btn-label { display: none; }         /* Clear filters and Refresh shrink to their icons */
+  .list-head-actions .btn, .toolbar .btn { padding-left: var(--space-2); padding-right: var(--space-2); }
 }

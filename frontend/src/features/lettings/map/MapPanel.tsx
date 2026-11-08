@@ -128,10 +128,10 @@ export default function MapPanel() {
     <Panel>
       <Toolbar>
         <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
-        <span className="muted">{total.toLocaleString("en-GB")} homes with a location · {filterSummary(count)}</span>
+        <span className="list-count"><b className="list-count-n">{total.toLocaleString("en-GB")}</b> <span className="list-count-label">on the map</span> <span className="list-count-filters">{filterSummary(count)}</span></span>
         <Spacer />
         <ClearFilters />
-        <Button variant="ghost" size="sm" onClick={() => points.refetch()}><I.rerun size={ICON_SIZE} /> Refresh</Button>
+        <Button variant="ghost" size="sm" onClick={() => points.refetch()} title="Refresh"><I.rerun size={ICON_SIZE} /> <span className="btn-label">Refresh</span></Button>
       </Toolbar>
       <FilterBar open={showFilters}>
         <Field label="Colour by"><Segmented value={mode} onChange={setMode} options={MODES} /></Field>
