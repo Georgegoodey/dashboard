@@ -12,13 +12,16 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.db.database import Database
+from app.jobs import tasks
 from app.jobs.tasks import voa_bands
 from app.main import create_app
-from app.repositories import council_tax, listings
-from app.services import voa
+from app.repositories import areas, council_tax, listings
+from app.services import postcodes, voa
 from app.services.voa import Entry, Lookup, Voa, match, parse_results
 from app.sources.base import Blocked, Throttle
 from tests.test_repositories import raw
+from tests.test_scrape_sources import FakePortal, runtime
+from tests.test_scrape_sources import listing as portal_listing
 
 FIXTURES = Path(__file__).parent / "fixtures"
 RATES = Path(__file__).resolve().parents[1] / "app" / "data" / "council_tax_2026_27.csv"
@@ -382,3 +385,52 @@ def test_any_means_the_home_states_some_value_not_no_filter(client: TestClient, 
     assert found(furnish="any") == {ids["f"], ids["u"]}                    # states a furnishing, whichever
     assert found(has="any") == {ids["f"], ids["u"]}                        # mentions at least one feature (pets / garden)
     assert found(furnish="any", has="pets") == {ids["f"]}
+
+
+# ── the borough, so the charge does not wait ────────────────────────────────────────────────────────────────────
+
+def one_advert(settings: Settings, db: Database) -> Any:
+    areas.upsert(db, "SW11", "Battersea", True)
+    return runtime(settings, db, FakePortal([portal_listing("1")]))
+
+
+async def fetch_details(rt: Any, db: Database) -> tuple[dict[str, Any], str | None]:
+    await tasks.scrape_source(rt, "openrent")
+    stats = await tasks.details_source(rt, "openrent")
+    row = db.fetch_one("SELECT borough FROM properties")
+    assert row is not None
+    return stats, row["borough"]
+
+
+@pytest.mark.integration
+async def test_a_cached_postcode_gives_its_borough_as_soon_as_the_details_arrive(settings: Settings, db: Database,
+                                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    db.execute("INSERT INTO postcode_geo (postcode, lat, lon, borough) VALUES ('SW11 7FD', 51.47, -0.17, 'Wandsworth')")
+
+    async def no_network(client: httpx.AsyncClient, pcs: list[str]) -> dict[str, dict]:
+        raise AssertionError("a cached postcode must not be looked up again")
+
+    monkeypatch.setattr(postcodes, "lookup_postcodes", no_network)
+    stats, borough = await fetch_details(one_advert(settings, db), db)
+    assert borough == "Wandsworth" and stats["boroughs_filled"] == 1
+
+
+@pytest.mark.integration
+async def test_a_new_postcode_is_looked_up_straight_away(settings: Settings, db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def found(client: httpx.AsyncClient, pcs: list[str]) -> dict[str, dict]:
+        return {pc: {"latitude": 51.47, "longitude": -0.17, "admin_district": "Wandsworth"} for pc in pcs}
+
+    monkeypatch.setattr(postcodes, "lookup_postcodes", found)
+    stats, borough = await fetch_details(one_advert(settings, db), db)
+    assert borough == "Wandsworth" and stats["fetched"] == 1
+
+
+@pytest.mark.integration
+async def test_a_failed_borough_lookup_does_not_fail_the_details_job(settings: Settings, db: Database,
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    async def down(client: httpx.AsyncClient, pcs: list[str]) -> dict[str, dict]:
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(postcodes, "lookup_postcodes", down)
+    stats, borough = await fetch_details(one_advert(settings, db), db)
+    assert borough is None and stats["fetched"] == 1 and stats["boroughs_filled"] == 0

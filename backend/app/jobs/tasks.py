@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from app.jobs.runner import JobDef
-from app.repositories import areas, council_tax, listings
+from app.repositories import areas, council_tax, geo, listings
 from app.services import commute, dedupe, filters, postcodes, voa
 from app.sources.base import Blocked, Incomplete, NotFound, RawListing, new_client
 
@@ -20,6 +20,19 @@ if TYPE_CHECKING:
 log = logging.getLogger("jobs")
 
 STALE_DAYS = 14        # a listing a sample-only portal has not shown for this long is treated as withdrawn
+
+
+async def fill_boroughs(rt: "Runtime") -> int:
+    """Give homes whose postcode has just arrived their borough now, so the council tax charge and the borough figures do not wait
+    for the next 'Enrich' run. Postcodes already looked up are applied at once; new ones are looked up in one bulk call. A failed
+    lookup is left for the Enrich job."""
+    filled = await asyncio.to_thread(geo.fill_boroughs, rt.db)
+    try:
+        stats = await postcodes.enrich_pending(rt.db, rt.http)
+    except httpx.HTTPError as e:
+        log.warning("borough lookup failed (%s); the Enrich job will retry", type(e).__name__)
+        return filled
+    return filled + stats["properties_updated"]
 
 
 async def scrape_source(rt: "Runtime", source: str) -> dict[str, Any]:
@@ -103,6 +116,8 @@ async def scrape_source(rt: "Runtime", source: str) -> dict[str, Any]:
         stats["withdrawn"] += await asyncio.to_thread(listings.withdraw_stale, db, source, STALE_DAYS)
     stats["rows_added"] = stats["new"]
     stats["rows_updated"] = stats["repriced"]
+    if stats["new"]:
+        stats["boroughs_filled"] = await fill_boroughs(rt)          # some portals give the postcode in the search itself
     stats["detail_pending"] = await asyncio.to_thread(listings.count_pending_details, db, source)
     return stats
 
@@ -139,6 +154,7 @@ async def details_source(rt: "Runtime", source: str, budget_seconds: int = 240, 
     if stats["fetched"]:
         # an advert page can show something the search did not (a studio, a different rent): hide what no longer fits
         stats["hidden"] = (await asyncio.to_thread(filters.refresh, db))["hidden"]
+        stats["boroughs_filled"] = await fill_boroughs(rt)          # the page gave the exact postcode
     stats["rows_updated"] = stats["fetched"]
     stats["detail_pending"] = await asyncio.to_thread(listings.count_pending_details, db, source)
     return stats

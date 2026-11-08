@@ -39,7 +39,7 @@ def show(db: Database, p: dict) -> None:
     band = view["council_tax_band"]
     rate = db.fetch_one("SELECT authority, annual_gbp FROM council_tax_rates WHERE lower(authority) = lower(%s) AND band = %s "
                         "ORDER BY financial_year DESC LIMIT 1", (p["borough"], band)) if p["borough"] and band else None
-    print("  rate    " + (f"{rate['authority']} band {band}: £{rate['annual_gbp']}" if rate else "none"))
+    print("  rate    " + (f"{rate['authority']} band {band}: {rate['annual_gbp']} a year" if rate else "none"))
 
     print("  verdict:", end=" ")
     if not band:
