@@ -1,7 +1,9 @@
 """Finding the same home advertised on several portals, and merging it into one property.
 
-Search results carry no postcode, so adverts from different portals are stored as separate properties and the matching that
-`listings.insert_new` does on postcode and address never gets a key to work with. This works on what is stored instead.
+Most search results carry no postcode, so adverts from different portals are stored as separate properties and the matching that
+`listings.insert_new` does on postcode and address never gets a key to work with. This works on what is stored instead. It is
+also why nothing is merged on address alone when the details bring the postcode: many adverts only name the street, so
+different flats share an address, and only here are all the candidates seen together.
 
 Two properties are the same home when ALL of these hold:
 - they have the same number of bedrooms;

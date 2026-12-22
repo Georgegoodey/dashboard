@@ -96,7 +96,7 @@ function boxSpec(t: ChartTokens, rows: Row[]) {
 /* ── 3. Rent against commute, with a regression per bedroom count computed inside Vega-Lite ───────── */
 
 function scatterSpec(t: ChartTokens, rows: Row[]) {
-  const color = (legend: unknown) => ({
+  const color = (legend?: object) => ({
     field: "beds", type: "nominal", scale: { range: t.palette.slice(0, 3) }, legend,
   });
   return asSpec({
@@ -124,7 +124,7 @@ function scatterSpec(t: ChartTokens, rows: Row[]) {
         encoding: {
           x: { field: "commute_min", type: "quantitative" },
           y: { field: "avg_rent", type: "quantitative" },
-          color: color(null),
+          color: color(),
         },
       },
     ],
@@ -136,7 +136,7 @@ function scatterSpec(t: ChartTokens, rows: Row[]) {
 const SERIES = ["0", "1", "2", "3+"];
 
 function linesSpec(t: ChartTokens, rows: Row[]) {
-  const color = (legend: unknown) => ({
+  const color = (legend?: object) => ({
     field: "beds", type: "nominal", scale: { domain: SERIES, range: t.palette.slice(0, 4) }, legend,
   });
   const hover = { condition: { param: "hover", empty: false, value: 1 }, value: 0 };
@@ -150,7 +150,7 @@ function linesSpec(t: ChartTokens, rows: Row[]) {
       {
         // raw weekly counts, faint
         mark: { type: "line", strokeWidth: 1, opacity: 0.25, interpolate: "monotone" },
-        encoding: { y: countY(rows, "homes"), color: color(null) },
+        encoding: { y: countY(rows, "homes"), color: color() },
       },
       {
         // 2-week rolling mean; clicking a legend entry isolates a bedroom count

@@ -207,3 +207,110 @@ def test_every_portal_has_a_search_and_a_details_job() -> None:
         assert f"scrape_{name}" in tasks.JOBS and f"details_{name}" in tasks.JOBS
     jobs: dict[str, Any] = tasks.JOBS
     assert jobs["scrape_openrent"].title == "OpenRent: search"
+
+
+# ── portals that misbehave partway ──────────────────────────────────────────────────────────────────────────────
+
+async def test_no_search_areas_says_what_to_do(settings: Settings, db: Database) -> None:
+    stats = await tasks.scrape_source(runtime(settings, db, FakePortal([])), "openrent")
+    assert "add postcode areas" in stats["note"] and stats["areas"] == 0
+
+
+async def test_an_error_partway_keeps_what_was_read_and_withdraws_nothing(settings: Settings, db: Database) -> None:
+    areas.upsert(db, "KT1", "KT1", True)
+    areas.upsert(db, "KT2", "KT2", True)
+    portal = FakePortal([listing("1", outcode="KT1"), listing("2", outcode="KT1")])
+    rt = runtime(settings, db, portal)
+    await tasks.scrape_source(rt, "openrent")
+    searched: list[str] = []
+
+    async def broken(client: httpx.AsyncClient, location_id: str, flt: SearchFilters | None = None) -> AsyncIterator[RawListing]:
+        searched.append(location_id)
+        yield listing("3", outcode="KT1")
+        raise httpx.ReadTimeout("slow")
+
+    portal.search = broken  # type: ignore[method-assign, assignment]
+    for _ in range(3):                                       # three clean runs without 1 and 2 would withdraw them
+        stats = await tasks.scrape_source(rt, "openrent")
+    assert sorted(set(searched)) == ["kt1", "kt2"]           # one area failing does not stop the next
+    assert len(stats["errors"]) == 2 and stats["errors"][0].endswith("ReadTimeout after 1 listings")
+    assert stats["withdrawn"] == 0 and stats["areas"] == 0
+    assert db.fetch_one("SELECT count(*) AS n FROM listings WHERE status = 'active'") == {"n": 3}
+
+
+async def test_trouble_finding_an_area_is_reported_per_area(settings: Settings, db: Database) -> None:
+    for code in ("KT1", "KT2", "KT3", "KT4"):
+        areas.upsert(db, code, code, True)
+    portal = FakePortal([listing("1")])
+    asked: list[str] = []
+
+    async def resolve(client: httpx.AsyncClient, outcode: str) -> str | None:
+        asked.append(outcode)
+        if outcode == "KT1":
+            return None
+        if outcode == "KT2":
+            raise httpx.ConnectError("down")
+        raise Blocked("HTTP 403")
+
+    portal.resolve_area = resolve  # type: ignore[method-assign]
+    stats = await tasks.scrape_source(runtime(settings, db, portal), "openrent")
+    assert stats["errors"] == ["KT1: openrent does not recognise this outcode", "KT2: ConnectError"]
+    assert stats["blocked"] == "HTTP 403" and asked == ["KT1", "KT2", "KT3"]         # KT4 is not asked for after the refusal
+
+
+async def seeded_details(settings: Settings, db: Database, count: int) -> tuple[Runtime, FakePortal]:
+    areas.upsert(db, "SW11", "Battersea", True)
+    portal = FakePortal([listing(str(i)) for i in range(count)])
+    rt = runtime(settings, db, portal)
+    await tasks.scrape_source(rt, "openrent")
+    return rt, portal
+
+
+async def test_details_carry_on_after_an_error_but_stop_at_a_refusal(settings: Settings, db: Database) -> None:
+    rt, portal = await seeded_details(settings, db, 4)
+    original = portal.fetch_detail
+    calls = 0
+
+    async def detail(client: httpx.AsyncClient, item: RawListing) -> RawListing:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise httpx.ReadTimeout("slow")
+        if calls == 3:
+            raise Blocked("HTTP 429")
+        return await original(client, item)
+
+    portal.fetch_detail = detail  # type: ignore[method-assign]
+    stats = await tasks.details_source(rt, "openrent")
+    assert (stats["errors"], stats["fetched"], stats["blocked"], calls) == (1, 1, "HTTP 429", 3)
+    assert stats["detail_pending"] == 3                      # the failed one and the unread ones are still to do
+
+
+async def test_details_stop_when_the_time_is_up(settings: Settings, db: Database) -> None:
+    rt, _ = await seeded_details(settings, db, 3)
+    stats = await tasks.details_source(rt, "openrent", budget_seconds=-1)
+    assert stats["fetched"] == 0 and stats["detail_pending"] == 3
+
+
+async def test_details_with_nothing_to_do(settings: Settings, db: Database) -> None:
+    stats = await tasks.details_source(runtime(settings, db, FakePortal([])), "openrent")
+    assert stats["pending_before"] == 0 and stats["detail_pending"] == 0
+
+
+async def test_a_failed_borough_lookup_does_not_lose_the_details(settings: Settings, db: Database) -> None:
+    rt, _ = await seeded_details(settings, db, 1)
+
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("postcodes.io is down")
+
+    rt.http = httpx.AsyncClient(transport=httpx.MockTransport(down))
+    stats = await tasks.details_source(rt, "openrent")
+    assert stats["fetched"] == 1 and stats["boroughs_filled"] == 0
+    assert db.fetch_one("SELECT postcode, borough FROM properties") == {"postcode": "SW11 7FD", "borough": None}
+
+
+async def test_the_registered_jobs_run_their_own_portal(settings: Settings, db: Database) -> None:
+    areas.upsert(db, "SW11", "Battersea", True)
+    rt = runtime(settings, db, FakePortal([listing("1")]))
+    assert (await tasks.JOBS["scrape_openrent"].func(rt))["new"] == 1
+    assert (await tasks.JOBS["details_openrent"].func(rt))["fetched"] == 1

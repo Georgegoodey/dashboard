@@ -8,6 +8,7 @@ _ABBREV = {
     "drive": "dr", "place": "pl", "square": "sq", "terrace": "ter", "crescent": "cres", "grove": "gr", "mews": "mews",
     "apartment": "flat", "apartments": "flats", "apt": "flat", "flat": "flat", "house": "hse", "close": "cl",
     "park": "pk", "walk": "wk", "gate": "gt", "hill": "hl", "way": "way", "row": "row", "villas": "vlls",
+    "boulevard": "blvd", "mansions": "mans", "heights": "hts",
 }
 POSTCODE_RE = re.compile(r"\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b", re.I)
 OUTCODE_RE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?$", re.I)

@@ -3,6 +3,8 @@ import json
 from datetime import date
 from typing import Any
 
+from psycopg.errors import ForeignKeyViolation
+
 from app.db.database import Database, Row
 
 ROUTE_TTL_DAYS = 30
@@ -40,19 +42,25 @@ def count_pending(db: Database) -> int:
     return int(row["n"]) if row else 0
 
 
-def save_route(db: Database, pair: Row, ref_date: date, result: dict[str, Any] | None) -> None:
+def save_route(db: Database, pair: Row, ref_date: date, result: dict[str, Any] | None) -> bool:
+    """Store one planned journey (or that there is none). False when its home or journey was deleted while TfL was answering, which
+    happens when duplicates are merged or a commute point is removed mid-run: there is nothing left to store it for."""
     ttl = ROUTE_TTL_DAYS if result else FAILED_TTL_DAYS
     r = result or {}
-    db.execute(
-        "INSERT INTO commute_routes (property_id, profile_id, provider, ref_date, duration_min, walk_min, transfers, "
-        "fare_pence, summary, journey, expires_at) "
-        "VALUES (%s, %s, 'tfl', %s, %s, %s, %s, %s, %s, %s, now() + make_interval(days => %s)) "
-        "ON CONFLICT (property_id, profile_id, provider, ref_date) DO UPDATE SET duration_min = EXCLUDED.duration_min, "
-        "walk_min = EXCLUDED.walk_min, transfers = EXCLUDED.transfers, fare_pence = EXCLUDED.fare_pence, "
-        "summary = EXCLUDED.summary, journey = EXCLUDED.journey, fetched_at = now(), expires_at = EXCLUDED.expires_at",
-        (pair["property_id"], pair["profile_id"], ref_date, r.get("duration_min"), r.get("walk_min"), r.get("transfers"),
-         r.get("fare_pence"), r.get("summary") or ("No journey found" if not result else None),
-         json.dumps(r) if r else None, ttl))
+    try:
+        db.execute(
+            "INSERT INTO commute_routes (property_id, profile_id, provider, ref_date, duration_min, walk_min, transfers, "
+            "fare_pence, summary, journey, expires_at) "
+            "VALUES (%s, %s, 'tfl', %s, %s, %s, %s, %s, %s, %s, now() + make_interval(days => %s)) "
+            "ON CONFLICT (property_id, profile_id, provider, ref_date) DO UPDATE SET duration_min = EXCLUDED.duration_min, "
+            "walk_min = EXCLUDED.walk_min, transfers = EXCLUDED.transfers, fare_pence = EXCLUDED.fare_pence, "
+            "summary = EXCLUDED.summary, journey = EXCLUDED.journey, fetched_at = now(), expires_at = EXCLUDED.expires_at",
+            (pair["property_id"], pair["profile_id"], ref_date, r.get("duration_min"), r.get("walk_min"), r.get("transfers"),
+             r.get("fare_pence"), r.get("summary") or ("No journey found" if not result else None),
+             json.dumps(r) if r else None, ttl))
+    except ForeignKeyViolation:
+        return False
+    return True
 
 
 def count_api_call(db: Database, provider: str = "tfl", n: int = 1) -> None:
