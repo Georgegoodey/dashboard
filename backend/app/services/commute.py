@@ -18,7 +18,7 @@ async def compute_pending(db: Database, *, tfl_key: str | None, timezone: str,
     tfl = TflClient(tfl_key)
     deadline = time.monotonic() + budget_seconds
     pairs = await asyncio.to_thread(commutes.pending_pairs, db, batch)
-    stats: dict[str, Any] = {"computed": 0, "no_route": 0, "errors": 0, "keyed": bool(tfl.app_key)}
+    stats: dict[str, Any] = {"computed": 0, "no_route": 0, "gone": 0, "errors": 0, "keyed": bool(tfl.app_key)}
     tz = ZoneInfo(timezone)
     queue: asyncio.Queue[Row] = asyncio.Queue()
     for pair in pairs:
@@ -48,9 +48,9 @@ async def compute_pending(db: Database, *, tfl_key: str | None, timezone: str,
             except httpx.HTTPError:
                 stats["errors"] += 1
                 continue
-            await asyncio.to_thread(commutes.save_route, db, pair, ref, result)
+            saved = await asyncio.to_thread(commutes.save_route, db, pair, ref, result)
             await asyncio.to_thread(commutes.count_api_call, db)
-            stats["computed" if result else "no_route"] += 1
+            stats["gone" if not saved else "computed" if result else "no_route"] += 1
 
     async with httpx.AsyncClient(timeout=30, limits=httpx.Limits(max_connections=tfl.concurrency)) as client:
         await asyncio.gather(*(worker(client) for _ in range(tfl.concurrency)))

@@ -37,3 +37,6 @@ lettings-ci-deploy
 id_ed25519
 id_rsa
 *.pem
+
+# test coverage reports
+coverage/

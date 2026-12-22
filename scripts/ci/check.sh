@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything CI checks, in one script (also usable locally from Git Bash or WSL):
-#   scripts/ci/check.sh           lint, types, all tests (integration tests need Docker), front-end types and build
-#   scripts/ci/check.sh --fast    lint, types, unit tests only, front-end types (no Docker, no build)
+#   scripts/ci/check.sh           lint, types, all tests (integration tests need Docker), front-end types, tests and build
+#   scripts/ci/check.sh --fast    lint, types, unit tests only, front-end types and tests (no Docker, no build)
 set -euo pipefail
 
 fast=false
@@ -29,6 +29,9 @@ echo "== frontend: types =="
 cd "$root/frontend"
 if [[ -n "${CI:-}" ]]; then npm ci; fi
 npx tsc -b
+
+echo "== frontend: tests =="
+npm test
 
 if ! $fast; then
   echo "== frontend: build =="
