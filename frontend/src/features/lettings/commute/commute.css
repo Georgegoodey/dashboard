@@ -6,9 +6,11 @@
 .commute-rules { list-style: none; margin: 0; padding: 0; }
 .commute-rule { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-top: var(--rule-w) solid var(--border); }
 .commute-rule:hover { background: var(--surface-hover); }
-.commute-rule .select { flex: 1 1 110px; min-width: 0; }
+.commute-rule .select { flex: 1 1 152px; min-width: 0; }
 .commute-rule { flex-wrap: wrap; }                       /* a narrow pane (Filters docked small) lets the row fold, not clip */
-.commute-max { width: 72px; flex: none; }
+/* the minutes, their unit and the remove button wrap as one */
+.commute-max { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 130px; }
+.commute-max .input { flex: 1 1 56px; width: 56px; min-width: 0; }
 
 /* settings: one card per commute point */
 .point { border: var(--border-w) solid var(--border); background: var(--surface-raised); margin-bottom: var(--space-3); }

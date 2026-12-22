@@ -26,6 +26,10 @@ TOTAL = re.compile(r"of\s+([\d,]+)\s+results", re.I)
 SKIP_WORDS = {"flat", "flats", "apartment", "apt", "the", "london"}     # carry no information about which home is meant
 
 
+class Unreadable(Blocked):
+    """A page that is neither results nor "nothing found". The run stops, but it may be this postcode's page alone."""
+
+
 @dataclass
 class Entry:
     address: str
@@ -37,10 +41,7 @@ class Lookup:
     entries: list[Entry] = field(default_factory=list)
     total: int = 0
     pages: int = 0
-
-    @property
-    def partial(self) -> bool:
-        return len(self.entries) < self.total
+    partial: bool = False       # there were more pages than it was allowed to read
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,8 @@ class Match:
 
 
 def parse_results(html: str) -> tuple[list[Entry], int]:
-    """(entries on this page, total results). Raises Blocked if the page is neither results nor a plain 'nothing found'."""
+    """(entries on this page, total results). Raises Unreadable if the page is neither results nor a
+    plain 'nothing found'. A home struck off the list has "Deleted" for a band: it is in the total but is not an entry."""
     page = LexborHTMLParser(html)
     rows = page.css("#search-results-table tbody tr")
     entries = []
@@ -65,9 +67,15 @@ def parse_results(html: str) -> tuple[list[Entry], int]:
     if entries:
         m = TOTAL.search(page.text())
         return entries, int(m.group(1).replace(",", "")) if m else len(entries)
-    if rows or NO_RESULTS.search(page.text()):
+    if page.css_first("#search-results-table") or NO_RESULTS.search(page.text()):
         return [], 0
-    raise Blocked("the council tax service returned a page this reader does not recognise (a challenge or a changed layout)")
+    raise Unreadable("the council tax service returned a page this reader does not recognise (a challenge or a changed layout)")
+
+
+def next_page(html: str) -> str | None:
+    """The number in the page's own "Next" link; None on the last page. (The service has changed what its numbers start from.)"""
+    link = LexborHTMLParser(html).css_first("a[rel=next]")
+    return httpx.URL(link.attributes.get("href") or "").params.get("page") if link else None
 
 
 def _csrf(html: str) -> str:
@@ -102,15 +110,15 @@ class Voa:
         token = first.url.params.get("postcode")
         entries, total = parse_results(first.text)
         out = Lookup(entries=entries, total=total, pages=1)
-        if not entries or not token:
-            return out
-        while len(out.entries) < total and out.pages < max_pages:
-            r = await self._send(client, "GET", BASE, params={"postcode": token, "page": out.pages})
-            more, _ = parse_results(r.text)
-            if not more:
+        page = next_page(first.text)
+        while token and page:
+            if out.pages >= max_pages:
+                out.partial = True
                 break
-            out.entries.extend(more)
+            r = await self._send(client, "GET", BASE, params={"postcode": token, "page": page})
+            out.entries.extend(parse_results(r.text)[0])
             out.pages += 1
+            page = next_page(r.text)
         return out
 
 

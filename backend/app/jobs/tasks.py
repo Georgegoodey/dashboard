@@ -210,6 +210,8 @@ async def voa_bands(rt: "Runtime", budget_seconds: int = 270, batch: int = 40) -
                 found = await rt.voa.lookup(client, postcode)
             except Blocked as e:
                 stats["blocked"] = str(e)
+                if isinstance(e, voa.Unreadable):       # set it aside for a day, or it would be first again and stop every run
+                    await asyncio.to_thread(council_tax.save_lookup, db, postcode, "error", note="unreadable page")
                 break
             except httpx.HTTPError as e:
                 stats["errors"] += 1

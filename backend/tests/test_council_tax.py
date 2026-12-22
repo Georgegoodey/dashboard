@@ -33,7 +33,8 @@ BANDS = "ABCDEFGH"
 def stated(db: Database, headline: str | None = None, description: str | None = None, features: str = "[]") -> str | None:
     row = db.fetch_one("SELECT listing_council_tax_band(%s, %s, %s::jsonb) AS b", (headline, description, features))
     assert row is not None
-    return row["b"]
+    band: str | None = row["b"]
+    return band
 
 
 @pytest.mark.integration
@@ -102,15 +103,20 @@ def test_an_unrecognised_page_stops_the_reader() -> None:
         parse_results("<html><body><h1>Are you a robot?</h1></body></html>")
 
 
-def service(pages: int, rows_per_page: int = 20, *, challenge_at: int | None = None) -> tuple[httpx.MockTransport, list[tuple[str, str]]]:
-    """A stand-in for the VOA service: a form with a token, a POST that redirects, then `pages` pages of results."""
+def service(pages: int, rows_per_page: int = 20, *, challenge_at: int | None = None, first: int = 1,
+            deleted: int = 0) -> tuple[httpx.MockTransport, list[tuple[str, str]]]:
+    """A stand-in for the VOA service: a form with a token, a POST that redirects, then `pages` pages of results numbered from
+    `first`, each ending with `deleted` homes that were struck off the list."""
     seen: list[tuple[str, str]] = []
 
     def result_page(n: int) -> str:
-        body = "".join(f'<tr><td><a href="/p/{n}-{i}">{n * 100 + i} TEST ROAD, SW1A 1AA</a></td><td>{BANDS[(n + i) % 8]}</td><td>Test</td></tr>'
+        band = ["Deleted" if i >= rows_per_page - deleted else BANDS[(n + i) % 8] for i in range(rows_per_page)]
+        body = "".join(f'<tr><td><a href="/p/{n}-{i}">{n * 100 + i} TEST ROAD, SW1A 1AA</a></td><td>{band[i]}</td><td>Test</td></tr>'
                        for i in range(rows_per_page))
+        link = f'<a rel="next" href="/check-council-tax-band/search?postcode=opaque&amp;page={n + 1}">Next</a>' if n + 1 < first + pages else ""
+        assert first <= n < first + pages, "asked for a page past the end"
         return (f'<html><body><main><div>Showing 1 - 20 of {pages * rows_per_page} results</div>'
-                f'<table id="search-results-table"><tbody>{body}</tbody></table></main></body></html>')
+                f'<table id="search-results-table"><tbody>{body}</tbody></table>{link}</main></body></html>')
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((request.method, request.url.path + ("?" + request.url.query.decode() if request.url.query else "")))
@@ -122,19 +128,32 @@ def service(pages: int, rows_per_page: int = 20, *, challenge_at: int | None = N
             assert b"csrfToken=tok-123" in request.content and b"postcode=SW1A+1AA" in request.content
             return httpx.Response(303, headers={"Location": "/check-council-tax-band/search?postcode=opaque"})
         assert request.url.params["postcode"] == "opaque"
-        return httpx.Response(200, text=result_page(int(request.url.params.get("page", "0"))))
+        return httpx.Response(200, text=result_page(int(request.url.params.get("page", str(first)))))
 
     return httpx.MockTransport(handler), seen
 
 
-async def test_every_page_of_a_postcode_is_read_in_order() -> None:
-    transport, seen = service(pages=3)
+@pytest.mark.parametrize("first", [0, 1])           # the service numbered its pages from 0, then from 1
+async def test_every_page_of_a_postcode_is_read_once_in_order(first: int) -> None:
+    transport, seen = service(pages=3, first=first)
     v = Voa(Throttle(0, 0))
     async with httpx.AsyncClient(transport=transport, follow_redirects=True, base_url="https://example.test") as client:
         found = await v.lookup(client, "SW1A 1AA")
-    assert found.total == 60 and len(found.entries) == 60 and found.pages == 3 and not found.partial
+    assert found.total == 60 and len({e.address for e in found.entries}) == 60 == len(found.entries) and found.pages == 3 and not found.partial
     assert [m for m, _ in seen] == ["GET", "POST", "GET", "GET", "GET"]
-    assert seen[-2][1].endswith("page=1") and seen[-1][1].endswith("page=2")       # page 0 came with the redirect
+    assert seen[-2][1].endswith(f"page={first + 1}") and seen[-1][1].endswith(f"page={first + 2}")       # the first came with the redirect
+
+
+async def test_deleted_homes_do_not_send_it_past_the_last_page() -> None:
+    transport, seen = service(pages=2, deleted=15)
+    async with httpx.AsyncClient(transport=transport, follow_redirects=True, base_url="https://example.test") as client:
+        found = await Voa(Throttle(0, 0)).lookup(client, "SW1A 1AA")
+    assert found.total == 40 and len(found.entries) == 10 and found.pages == 2 and not found.partial and len(seen) == 4
+
+
+def test_a_page_past_the_end_is_empty_not_a_challenge() -> None:
+    html = '<div>Showing 21 - 7 of 7 results</div><table id="search-results-table"><thead><tr><th>Address</th></tr></thead></table>'
+    assert parse_results(html) == ([], 0)
 
 
 async def test_a_large_postcode_is_read_in_part_not_without_end() -> None:
@@ -195,7 +214,8 @@ class FakeVoa:
     """The VOA service with its answers prepared; nothing goes out on the network."""
 
     def __init__(self, answers: dict[str, Lookup | Exception]) -> None:
-        self.answers, self.asked = answers, []
+        self.answers = answers
+        self.asked: list[str] = []
 
     def new_client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient()
@@ -247,6 +267,17 @@ async def test_a_refusal_stops_the_job_and_leaves_the_postcode_for_later(db: Dat
     stats = await voa_bands(SimpleNamespace(db=db, voa=fake))      # type: ignore[arg-type]
     assert stats["blocked"] == "challenged" and stats["postcodes"] == 0 and len(fake.asked) == 1
     assert db.fetch_all("SELECT * FROM voa_lookups") == [] and len(council_tax.pending_postcodes(db, 10)) == 2
+
+
+@pytest.mark.integration
+async def test_an_unreadable_postcode_does_not_hold_up_the_rest(db: Database) -> None:
+    home(db, "1", "1 Foo Road, SW1A", "SW1A 1AA")
+    home(db, "2", "2 Bar Road, SW1A", "SW1A 2AA")
+    rt = SimpleNamespace(db=db, voa=FakeVoa({"SW1A 1AA": voa.Unreadable("odd page"), "SW1A 2AA": Lookup()}))
+    first = await voa_bands(rt)      # type: ignore[arg-type]
+    assert first["blocked"] == "odd page" and rt.voa.asked == ["SW1A 1AA"]               # it still stops at once
+    second = await voa_bands(rt)     # type: ignore[arg-type]
+    assert "blocked" not in second and rt.voa.asked == ["SW1A 1AA", "SW1A 2AA"]          # and the next run moves on
 
 
 @pytest.mark.integration

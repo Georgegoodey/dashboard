@@ -3,19 +3,22 @@ give every test a freshly migrated, empty schema by truncating the data tables."
 import os
 import socket
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
 from app.core.config import Settings
 from app.db import migrate
 from app.db.database import Database
+from app.repositories import app_settings
 
 # The cleanup sidecar (Ryuk) cannot publish its port on Docker Desktop for Windows; the `with` block removes the container.
 os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
 
 IMAGE = "postgis/postgis:16-3.4"
 DATA_TABLES = ("listing_price_history", "match_candidates", "commute_routes", "listings", "properties", "job_runs",
-               "postcode_geo", "api_usage", "commute_points", "search_areas", "property_merges", "voa_lookups")
+               "postcode_geo", "api_usage", "commute_points", "search_areas", "property_merges", "voa_lookups",
+               "job_settings", "app_settings")
 
 
 def _docker_available() -> bool:
@@ -60,8 +63,17 @@ def migrated_db(settings: Settings) -> Iterator[Database]:
     db.close()
 
 
+@pytest.fixture(scope="session")
+def starting_settings(migrated_db: Database) -> dict[str, dict[str, Any]]:
+    """The settings the migrations put in, read before any test can change them."""
+    return {r["key"]: r["value"] for r in migrated_db.fetch_all("SELECT key, value FROM app_settings")}
+
+
 @pytest.fixture
-def db(migrated_db: Database) -> Database:
-    """The migrated database with all data tables emptied (reference data such as sources is kept)."""
+def db(migrated_db: Database, starting_settings: dict[str, dict[str, Any]]) -> Database:
+    """The migrated database as it starts out: data tables emptied and settings back to their starting values, so no test sees what
+    another left behind (reference data such as sources is kept)."""
     migrated_db.execute(f"TRUNCATE {', '.join(DATA_TABLES)} RESTART IDENTITY CASCADE")
+    for key, value in starting_settings.items():
+        app_settings.put(migrated_db, key, value)
     return migrated_db
