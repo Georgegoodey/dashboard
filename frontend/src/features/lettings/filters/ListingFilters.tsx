@@ -38,17 +38,18 @@ export function ClearFilters() {
   const [f] = useFilters();
   return (
     <Button variant="ghost" size="sm" disabled={countFilters(f) === 0} onClick={resetFilters} title="Clear every filter, in both Properties and Map">
-      <I.reset size={ICON_SIZE} /> <span className="btn-label">Clear filters</span>
+      <I.clearFilters size={ICON_SIZE} /> <span className="btn-label">Clear filters</span>
     </Button>
   );
 }
 
 /** A titled group of filter fields. In a narrow panel the fields wrap to fit; in the phone's filter bar the group spans the row. */
-export function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
+export function FilterGroup({ title, children, stack = false, wide = false }:
+  { title: string; children: ReactNode; stack?: boolean; wide?: boolean }) {
   return (
-    <section className="fl-group filters-wide">
+    <section className={`fl-group filters-wide${wide ? " fl-group-wide" : ""}`}>
       <h3 className="fl-title">{title}</h3>
-      <div className="fl-grid">{children}</div>
+      <div className={stack ? "fl-col" : "fl-grid"}>{children}</div>
     </section>
   );
 }
@@ -119,7 +120,7 @@ export function ListingFilters() {
           </div>
         </div>
       </FilterGroup>
-      <FilterGroup title="Commute">
+      <FilterGroup title="Commute" wide>
         <div className="fl-full"><CommuteFilter limits={limits} /></div>
       </FilterGroup>
     </>

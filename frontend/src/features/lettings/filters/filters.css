@@ -8,10 +8,15 @@
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .filters-toggle { display: none; }
 /* the Filters panel and the phone filter bar share these groups: a title over a grid of fields that wraps to the width it is given */
-.fl-stack { display: flex; flex-direction: column; gap: var(--space-4); }
-.fl-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.fl-title { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); border-bottom: var(--rule-w) solid var(--border); padding-bottom: var(--space-1); }
-.fl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: var(--space-2) var(--space-3); align-items: end; }
+.fl-stack { display: flex; flex-direction: column; gap: var(--space-2); }
+/* a pane of groups: one column when narrow, as many columns as fit when the pane is wide (Filters and Sort docked above or below Homes) */
+.fl-panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; min-width: 0; }
+.fl-panes > .fl-group { grid-column: auto; }            /* (filters-wide makes a group span the phone bar; here groups sit side by side) */
+.fl-panes > .fl-group-wide { grid-column: 1 / -1; }
+.fl-group { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.fl-col { display: flex; flex-direction: column; gap: var(--space-2); max-width: 360px; }        /* one field under the next, whatever the width */
+.fl-title { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); border-bottom: var(--rule-w) solid var(--border); padding-bottom: 2px; }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: var(--space-1) var(--space-2); align-items: end; }
 .fl-full { grid-column: 1 / -1; min-width: 0; }
 .fl-grid .field, .fl-grid .input, .fl-grid .select { min-width: 0; width: 100%; }
 .fl-stack { min-width: 0; }

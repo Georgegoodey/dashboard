@@ -233,10 +233,10 @@ export default function MapPanel() {
         </>
       ) : (
         <SubLayout id="map" panes={[
-          { key: "filters", title: "Filters", weight: 30, content: (
+          { key: "filters", title: "Filters", weight: 30, minWidth: 200, minHeight: 170, content: (
             <FiltersPane extra={<FilterGroup title="Colour"><div className="fl-full fl-stack">{colourFields}</div></FilterGroup>} />
           ) },
-          { key: "map", title: "Map", weight: 70, content: <div className="sub-col">{mapView}</div> },
+          { key: "map", title: "Map", weight: 70, minWidth: 260, minHeight: 150, content: <div className="sub-col">{mapView}</div> },
         ]} />
       )}
     </Panel>

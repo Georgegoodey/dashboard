@@ -7,7 +7,7 @@ export function FiltersPane({ extra }: { extra?: ReactNode }) {
   return (
     <div className="sub-col">
       <Scroll>
-        <div className="fl-stack">
+        <div className="fl-panes">
           {extra}
           <ListingFilters />
         </div>

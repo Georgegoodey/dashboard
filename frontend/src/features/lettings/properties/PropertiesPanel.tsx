@@ -150,11 +150,11 @@ export default function PropertiesPanel() {
         </>
       ) : (
         <SubLayout id="properties" panes={[
-          { key: "filters", title: "Filters", weight: 30, group: "side", content: <FiltersPane /> },
+          { key: "filters", title: "Filters", weight: 30, group: "side", minWidth: 200, minHeight: 170, content: <FiltersPane /> },
           { key: "sort", title: "Sort", weight: 30, group: "side", content: (
-            <div className="sub-col"><Scroll><div className="fl-stack"><FilterGroup title="Order the homes">{sortFields}</FilterGroup></div></Scroll></div>
+            <div className="sub-col"><Scroll><div className="fl-panes"><FilterGroup title="Order the homes" stack>{sortFields}</FilterGroup></div></Scroll></div>
           ) },
-          { key: "homes", title: "Homes", weight: 70, content: <div className="sub-col">{homes}</div> },
+          { key: "homes", title: "Homes", weight: 70, minWidth: 260, minHeight: 150, content: <div className="sub-col">{homes}</div> },
         ]} />
       )}
       {selected && <PropertyDialog row={selected} onClose={() => setSelected(null)} />}

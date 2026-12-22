@@ -2,7 +2,7 @@
  *  (Which icon a panel gets lives with the panel registry in app/panels.tsx.) */
 import {
   ArrowClockwise, ArrowCounterClockwise, ArrowSquareOut, ArrowsIn, ArrowsOut, ArrowsOutSimple, Broom, CaretDown,
-  CaretRight, ChartBar, Check, DotsThree, FloppyDisk, Info, Moon, PaperPlaneRight, Play, Plus, SlidersHorizontal, Sun,
+  CaretRight, ChartBar, Check, DotsThree, FloppyDisk, FunnelX, Info, Layout as LayoutIcon, Moon, PaperPlaneRight, Play, Plus, SlidersHorizontal, Sun,
   Table, Trash, Warning, Wrench, X,
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
@@ -20,6 +20,8 @@ export const I = {
   run: Play,
   rerun: ArrowClockwise,
   reset: ArrowCounterClockwise,
+  clearFilters: FunnelX,
+  resetLayout: LayoutIcon,
   clear: Broom,
   customize: SlidersHorizontal,
   chart: ChartBar,
