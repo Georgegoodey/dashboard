@@ -1,13 +1,16 @@
 /* filters: one section holding a list of limits, in the style of the areas list */
 .commute-list { grid-column: 1 / -1; border: var(--border-w) solid var(--border); background: var(--surface-raised); }
-.commute-list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
+.commute-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
 .commute-list-head .field-label { margin: 0; }
 .commute-list-empty { padding: var(--space-2) var(--space-3); border-top: var(--rule-w) solid var(--border); }
 .commute-rules { list-style: none; margin: 0; padding: 0; }
 .commute-rule { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-top: var(--rule-w) solid var(--border); }
 .commute-rule:hover { background: var(--surface-hover); }
-.commute-rule .select { flex: 1 1 140px; min-width: 0; }
-.commute-max { width: 72px; flex: none; }
+.commute-rule .select { flex: 1 1 152px; min-width: 0; }
+.commute-rule { flex-wrap: wrap; }                       /* a narrow pane (Filters docked small) lets the row fold, not clip */
+/* the minutes, their unit and the remove button wrap as one */
+.commute-max { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 130px; }
+.commute-max .input { flex: 1 1 56px; width: 56px; min-width: 0; }
 
 /* settings: one card per commute point */
 .point { border: var(--border-w) solid var(--border); background: var(--surface-raised); margin-bottom: var(--space-3); }
@@ -19,4 +22,11 @@
 .journey-row > .field { flex: 1 1 110px; }
 .point-new { border: var(--border-w) dashed var(--border); padding: var(--space-3); }
 .commute-card { margin: var(--space-3); }
-.journey-text { flex-basis: 100%; }
+@media (max-width: 720px) {
+  .commute-card { margin: 0; }
+  .point-head, .point-journeys { padding: var(--space-2); }
+  /* fields in pairs, then the tick box and buttons share one row */
+  .point-head, .journey-row { gap: var(--space-2); }
+  .point-head > .field, .journey-row > .field { flex: 1 1 calc(50% - var(--space-2)); }
+  .point-head > .row-actions, .journey-row > .row-actions { margin-left: auto; }
+}

@@ -25,12 +25,16 @@ export const PANELS = {
 } satisfies Record<string, { title: string; icon: Icon; component: ComponentType }>;
 
 export type PanelKey = keyof typeof PANELS;
-export const isPanelKey = (v: string): v is PanelKey => v in PANELS;
+/** Developer's tools: only `npm run dev` offers these, not a built app. */
+const DEV_ONLY: PanelKey[] = ["database", "sql", "chat", "trace"];
+export const panelAvailable = (key: PanelKey): boolean => import.meta.env.DEV || !DEV_ONLY.includes(key);
+export const isPanelKey = (v: string): v is PanelKey => v in PANELS && panelAvailable(v as PanelKey);
 
 /** How the header menu groups panels: one dropdown per section. */
-export const PANEL_SECTIONS: { label: string; panels: PanelKey[] }[] = [
+const SECTIONS: { label: string; panels: PanelKey[] }[] = [
   { label: "Lettings", panels: ["properties", "map"] },
   { label: "Settings", panels: ["commutes", "settings"] },
   { label: "Analysis", panels: ["vega", "sql", "chat", "trace"] },
-  { label: "Database", panels: ["database", "jobs"] },
+  { label: "Data", panels: ["database", "jobs"] },
 ];
+export const PANEL_SECTIONS = SECTIONS.map((s) => ({ ...s, panels: s.panels.filter(panelAvailable) })).filter((s) => s.panels.length > 0);

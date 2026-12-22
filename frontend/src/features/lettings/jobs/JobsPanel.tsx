@@ -32,12 +32,12 @@ export default function JobsPanel() {
             { label: "New 24 h", value: n(newToday), muted: newToday === 0 },
             {
               label: "Details done", value: percent(s.active_listings - s.detail_pending, s.active_listings),
-              hint: s.detail_pending > 0 ? `${n(s.detail_pending)} left` : "complete",
+              hint: s.detail_pending > 0 ? `${n(s.detail_pending)} left` : undefined,
               progress: s.active_listings > 0 ? 1 - s.detail_pending / s.active_listings : undefined, muted: s.detail_pending === 0,
             },
             {
               label: "Commutes done", value: percent(s.commute_total - s.commute_pending, s.commute_total),
-              hint: s.commute_total === 0 ? "add a commute point" : s.commute_pending > 0 ? `${n(s.commute_pending)} left` : "complete",
+              hint: s.commute_pending > 0 ? `${n(s.commute_pending)} left` : undefined,
               progress: s.commute_total > 0 ? 1 - s.commute_pending / s.commute_total : undefined, muted: s.commute_pending === 0,
             },
           ]}
@@ -60,7 +60,7 @@ export default function JobsPanel() {
             stats={[
               {
                 label: "Commutes done", value: s ? percent(s.commute_total - s.commute_pending, s.commute_total) : "–",
-                hint: s && s.commute_total > 0 ? (s.commute_pending > 0 ? `${n(s.commute_pending)} left` : "complete") : undefined,
+                hint: s && s.commute_pending > 0 ? `${n(s.commute_pending)} left` : undefined,
                 progress: s && s.commute_total > 0 ? 1 - s.commute_pending / s.commute_total : undefined,
                 muted: !s || s.commute_pending === 0,
               },
@@ -69,7 +69,7 @@ export default function JobsPanel() {
             ]}
           />
         )}
-        <Disclosure title="Run history" meta="latest 30">
+        <Disclosure title="Run history">
           <RunHistory />
         </Disclosure>
       </Scroll>

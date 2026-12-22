@@ -17,6 +17,7 @@ from app.db.database import Database
 from app.jobs.runner import JobRunner
 from app.jobs.tasks import JOBS
 from app.scheduler import SchedulerService
+from app.services.voa import Voa
 from app.sources.base import Source
 from app.sources.foxtons import Foxtons
 from app.sources.onthemarket import OnTheMarket
@@ -35,7 +36,8 @@ class Runtime:
                                  pool_timeout=settings.db_pool_timeout)
         # one instance per portal, so each has one shared throttle for its search and advert pages
         self.sources: dict[str, Source] = {s.name: s for s in (Rightmove(), OnTheMarket(), OpenRent(), Foxtons(), Rentola())}
-        self.http = httpx.AsyncClient(timeout=20)       # shared by the API for postcodes.io lookups: one connection pool
+        self.voa = Voa()                                # one pace for every council tax lookup
+        self.http = httpx.AsyncClient(timeout=20)      # shared by the API for postcodes.io lookups: one connection pool
         self.runner = JobRunner(self, JOBS)
         self.scheduler = SchedulerService(self)
         self.chat = ChatService(settings, self.db)

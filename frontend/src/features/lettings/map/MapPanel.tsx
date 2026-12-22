@@ -7,11 +7,12 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Segmented, Select, Spacer, Toolbar } from "@/components";
+import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Segmented, Select, SubLayout } from "@/components";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
 import { gbp, lettings, MapPoint } from "../lib";
 import { FURNISH_LABEL } from "../properties/keyInfo";
-import { FilterBar, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterGroup, FilterSheet, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import "./map.css";
 
 // Vite must bundle the map's web worker itself; without this the map fails with "Worker failed to load".
@@ -58,10 +59,11 @@ export default function MapPanel() {
   const [journeyPick, setJourneyPick] = useState(LONGEST);
   const commute = useCommuteLimits();
   const [showFilters, setShowFilters] = useState(false); // phones only: the filter bar folds away to leave room for the map
+  const phone = useMediaQuery(MOBILE_QUERY);              // on a wide screen the shared filters are their own panel
   const [picked, setPicked] = useState<MapPoint | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
 
-  const { query: filters } = useListingQuery();        // the filters, shared with the Properties panel and remembered
+  const { query: filters, count } = useListingQuery();        // the filters, shared with the Properties panel and remembered
   const points = useQuery({
     queryKey: ["map-points", filters], queryFn: () => lettings.mapPoints(filters),
     placeholderData: keepPreviousData, refetchInterval: 60_000,
@@ -124,15 +126,8 @@ export default function MapPanel() {
 
   const total = points.data?.total ?? 0;
 
-  return (
-    <Panel>
-      <Toolbar>
-        <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
-        <span className="muted">{total.toLocaleString("en-GB")} homes with a location</span>
-        <Spacer />
-        <Button variant="ghost" size="sm" onClick={() => points.refetch()}><I.rerun size={ICON_SIZE} /> Refresh</Button>
-      </Toolbar>
-      <FilterBar open={showFilters}>
+  const colourFields = (
+    <>
         <Field label="Colour by"><Segmented value={mode} onChange={setMode} options={MODES} /></Field>
         {mode === "value" || commute.active.length === 0 ? (
           <Field label="Value"><Select value={valueKey} onChange={setValueKey} options={VALUES} /></Field>
@@ -149,8 +144,10 @@ export default function MapPanel() {
             )}
           </>
         )}
-        <ListingFilters />
-      </FilterBar>
+    </>
+  );
+  const mapView = (
+    <>
       {points.error && <Note kind="error">{points.error.message}</Note>}
       {mapError && <Note kind="error">Could not load the map tiles ({mapError}). Check your internet connection.</Note>}
       <div className="map-wrap">
@@ -192,6 +189,7 @@ export default function MapPanel() {
                   <div key={pt.id} className="small">{pt.label} {minutesText(picked.commutes, pt.id)}</div>
                 ))}
                 {picked.furnish_type && <div className="small">{FURNISH_LABEL[picked.furnish_type]}</div>}
+                {picked.council_tax_band && <div className="small">Council tax band {picked.council_tax_band}{picked.council_tax_pcm != null ? `, ${gbp(picked.council_tax_pcm)} a month` : ""}</div>}
                 {picked.rent_vs_median_pct != null && <div className="small">{picked.rent_vs_median_pct > 0 ? "+" : ""}{picked.rent_vs_median_pct}% vs borough median</div>}
                 {picked.url && (
                   <a href={picked.url} target="_blank" rel="noopener noreferrer" aria-label="Open advert in a new tab">
@@ -213,6 +211,32 @@ export default function MapPanel() {
           <div className="legend-nodata"><span className="dot" /> no value</div>
         </div>
       </div>
+    </>
+  );
+
+  return (
+    <Panel>
+      <div className="list-head">
+        <span className="list-count"><b className="list-count-n">{total.toLocaleString("en-GB")}</b> <span className="list-count-label">on the map</span> <span className="list-count-filters">{filterSummary(count)}</span></span>
+        <div className="list-head-actions">
+          <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
+          <ClearFilters />
+          <Button variant="ghost" size="sm" onClick={() => points.refetch()} title="Refresh"><I.rerun size={ICON_SIZE} /> <span className="btn-label">Refresh</span></Button>
+        </div>
+      </div>
+      {phone ? (
+        <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} done={`Show ${total.toLocaleString("en-GB")} on the map`}
+          filters={<><FilterGroup title="Colour">{colourFields}</FilterGroup><ListingFilters /></>}>
+          {mapView}
+        </FilterSheet>
+      ) : (
+        <SubLayout id="map" panes={[
+          { key: "filters", title: "Filters", weight: 30, minWidth: 200, minHeight: 170, content: (
+            <FiltersPane extra={<FilterGroup title="Colour"><div className="fl-full fl-stack">{colourFields}</div></FilterGroup>} />
+          ) },
+          { key: "map", title: "Map", weight: 70, minWidth: 260, minHeight: 150, content: <div className="sub-col">{mapView}</div> },
+        ]} />
+      )}
     </Panel>
   );
 }

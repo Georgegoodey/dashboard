@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from app.jobs.runner import JobDef
-from app.repositories import areas, listings
-from app.services import commute, dedupe, filters, postcodes
+from app.repositories import areas, council_tax, geo, listings
+from app.services import commute, dedupe, filters, postcodes, voa
 from app.sources.base import Blocked, Incomplete, NotFound, RawListing, new_client
 
 if TYPE_CHECKING:
@@ -20,6 +20,19 @@ if TYPE_CHECKING:
 log = logging.getLogger("jobs")
 
 STALE_DAYS = 14        # a listing a sample-only portal has not shown for this long is treated as withdrawn
+
+
+async def fill_boroughs(rt: "Runtime") -> int:
+    """Give homes whose postcode has just arrived their borough now, so the council tax charge and the borough figures do not wait
+    for the next 'Enrich' run. Postcodes already looked up are applied at once; new ones are looked up in one bulk call. A failed
+    lookup is left for the Enrich job."""
+    filled = await asyncio.to_thread(geo.fill_boroughs, rt.db)
+    try:
+        stats = await postcodes.enrich_pending(rt.db, rt.http)
+    except httpx.HTTPError as e:
+        log.warning("borough lookup failed (%s); the Enrich job will retry", type(e).__name__)
+        return filled
+    return filled + stats["properties_updated"]
 
 
 async def scrape_source(rt: "Runtime", source: str) -> dict[str, Any]:
@@ -103,6 +116,8 @@ async def scrape_source(rt: "Runtime", source: str) -> dict[str, Any]:
         stats["withdrawn"] += await asyncio.to_thread(listings.withdraw_stale, db, source, STALE_DAYS)
     stats["rows_added"] = stats["new"]
     stats["rows_updated"] = stats["repriced"]
+    if stats["new"]:
+        stats["boroughs_filled"] = await fill_boroughs(rt)          # some portals give the postcode in the search itself
     stats["detail_pending"] = await asyncio.to_thread(listings.count_pending_details, db, source)
     return stats
 
@@ -139,6 +154,7 @@ async def details_source(rt: "Runtime", source: str, budget_seconds: int = 240, 
     if stats["fetched"]:
         # an advert page can show something the search did not (a studio, a different rent): hide what no longer fits
         stats["hidden"] = (await asyncio.to_thread(filters.refresh, db))["hidden"]
+        stats["boroughs_filled"] = await fill_boroughs(rt)          # the page gave the exact postcode
     stats["rows_updated"] = stats["fetched"]
     stats["detail_pending"] = await asyncio.to_thread(listings.count_pending_details, db, source)
     return stats
@@ -178,6 +194,42 @@ async def dedupe_properties(rt: "Runtime") -> dict[str, Any]:
 
 async def commute_pending(rt: "Runtime") -> dict[str, Any]:
     return await commute.compute_pending(rt.db, tfl_key=rt.settings.tfl_app_key or None, timezone=rt.settings.timezone)
+
+
+async def voa_bands(rt: "Runtime", budget_seconds: int = 270, batch: int = 40) -> dict[str, Any]:
+    """Read the council tax band of homes from the VOA's lookup, one postcode at a time within a time budget."""
+    db = rt.db
+    deadline = time.monotonic() + budget_seconds
+    pending = await asyncio.to_thread(council_tax.pending_postcodes, db, batch)
+    stats: dict[str, Any] = {"postcodes": 0, "homes": 0, "banded": 0, "ranged": 0, "unmatched": 0, "errors": 0}
+    async with rt.voa.new_client() as client:
+        for postcode in pending:
+            if time.monotonic() > deadline:
+                break
+            try:
+                found = await rt.voa.lookup(client, postcode)
+            except Blocked as e:
+                stats["blocked"] = str(e)
+                if isinstance(e, voa.Unreadable):       # set it aside for a day, or it would be first again and stop every run
+                    await asyncio.to_thread(council_tax.save_lookup, db, postcode, "error", note="unreadable page")
+                break
+            except httpx.HTTPError as e:
+                stats["errors"] += 1
+                await asyncio.to_thread(council_tax.save_lookup, db, postcode, "error", note=type(e).__name__)
+                continue
+            homes = await asyncio.to_thread(council_tax.homes_in, db, postcode)
+            results = [(h["id"], voa.match(h["address"], found.entries)) for h in homes]
+            await asyncio.to_thread(council_tax.save_matches, db, [(pid, m.band, m.kind, m.possible) for pid, m in results])
+            status = "none" if not found.entries else "partial" if found.partial else "ok"
+            await asyncio.to_thread(council_tax.save_lookup, db, postcode, status, len(found.entries), found.pages)
+            stats["postcodes"] += 1
+            stats["homes"] += len(homes)
+            stats["banded"] += sum(1 for _, m in results if m.band)
+            stats["ranged"] += sum(1 for _, m in results if m.possible)
+            stats["unmatched"] += sum(1 for _, m in results if not m.band and not m.possible)
+    stats["rows_updated"] = stats["banded"] + stats["ranged"]
+    stats["postcodes_pending"] = await asyncio.to_thread(council_tax.count_pending, db)
+    return stats
 
 
 JOBS: dict[str, JobDef] = {j.id: j for j in (
@@ -221,4 +273,8 @@ JOBS: dict[str, JobDef] = {j.id: j for j in (
     JobDef("commute_pending", "Commutes: TfL journeys",
            "Works out the public-transport journeys from each property to your commute points.",
            commute_pending, 15),
+    JobDef("voa_bands", "Council tax: VOA bands",
+           "Reads the council tax band of each home from the VOA's public lookup, one postcode at a time and slowly. "
+           "Only the band is kept; a building or street shared by several bands gets the range.",
+           voa_bands, 10, dtime(7, 0), dtime(23, 0)),
 )}

@@ -33,6 +33,12 @@ export type Property = {
   has_garden: boolean;
   has_parking: boolean;
   has_balcony: boolean;
+  /** Band A to H: the VOA lookup's when it found the home, else the advert's. When unknown, the range the VOA allows. */
+  council_tax_band: string | null;
+  council_tax_source: "voa" | "advert" | null;
+  council_tax_possible: string | null;
+  council_tax_pa: number | null;
+  council_tax_pcm: number | null;
 };
 /** "flexible" means the landlord will do either. */
 export type Furnishing = "furnished" | "part_furnished" | "unfurnished" | "flexible";
@@ -59,6 +65,11 @@ export type PropertyFilters = {
   furnish?: string[];
   /** Features the home must mention: pets, bills, garden, parking, balcony. */
   has?: string[];
+  /** Council tax bands A to H (a home whose band is unknown is hidden). */
+  band?: string[];
+  /** Most council tax per month (unknown band: hidden), and most rent plus council tax per month (unknown band: rent alone). */
+  max_tax?: number;
+  max_total?: number;
   sort?: string;
   order?: "asc" | "desc";
   limit?: number;
@@ -68,7 +79,7 @@ export type PropertyFilters = {
 export type MapPoint = {
   id: number; lat: number; lon: number; address: string | null; url: string | null; rent_pcm: number | null;
   bedrooms: number | null; borough: string | null; rent_vs_median_pct: number | null; days_on_market: number;
-  commutes: RouteSummary[]; furnish_type: Furnishing | null;
+  commutes: RouteSummary[]; furnish_type: Furnishing | null; council_tax_band: string | null; council_tax_pcm: number | null;
 };
 
 export type PropertyDetail = {

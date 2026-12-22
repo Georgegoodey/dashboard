@@ -10,7 +10,8 @@
 
 /* phones: a slimmer strip, values only (the hints are cut off at this width anyway) */
 @media (max-width: 720px) {
-  .stat { padding: var(--space-2) var(--space-3); }
+  .stat-strip { flex-wrap: wrap; overflow: hidden; }                     /* four figures no longer squeeze into 50px each */
+  .stat { padding: var(--space-2) var(--space-3); flex: 1 1 84px; border-right: 0; box-shadow: 1px 1px 0 var(--border); }     /* hairlines on both sides, so a second row is divided too */
   .stat-value { font-size: 18px; }
   .stat-hint { display: none; }
 }

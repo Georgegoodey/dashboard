@@ -18,8 +18,8 @@ export function DuplicatesSection({ jobs }: { jobs: Job[] }) {
   const stats = [
     { label: "Would merge", value: p ? n(p.would_absorb) : "–", hint: p ? `${n(p.groups)} groups` : undefined, muted: !p || p.would_absorb === 0 },
     { label: "Ambiguous, skipped", value: p ? n(p.ambiguous_skipped) : "–", hint: "identical flats in one block", muted: !p || p.ambiguous_skipped === 0 },
-    { label: "Skipped otherwise", value: p ? n(p.different_street_skipped + p.rent_too_far_skipped + p.incomplete_groups_skipped) : "–", hint: "street, rent or chain", muted: !p },
-    { label: "Merged so far", value: d ? n(d.merged_total) : "–", hint: d?.auto ? "automatic merging on" : "automatic merging off", muted: !d || d.merged_total === 0 },
+    { label: "Skipped otherwise", value: p ? n(p.different_street_skipped + p.rent_too_far_skipped + p.incomplete_groups_skipped) : "–", muted: !p },
+    { label: "Merged so far", value: d ? n(d.merged_total) : "–", muted: !d || d.merged_total === 0 },
   ];
 
   return (
@@ -36,7 +36,6 @@ export function DuplicatesSection({ jobs }: { jobs: Job[] }) {
         </div>
         <p className="muted small">
           Two homes are the same when they have the same bedrooms, are within 30 m, have identical rent, and start with the same street name.
-          Homes that match more than one home on another site are left alone.
         </p>
         {merge.data && <Note>Merged {n(merge.data.absorbed)} homes into {n(merge.data.groups)} groups ({n(merge.data.listings_moved)} adverts moved).</Note>}
         {(info.error || merge.error || auto.error) && <Note kind="error">{(info.error ?? merge.error ?? auto.error)?.message}</Note>}

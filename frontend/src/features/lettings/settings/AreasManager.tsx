@@ -69,7 +69,7 @@ export default function AreasManager() {
       />
 
       <div className="form-row areas-add">
-        <Field label="Add outcodes (comma or space separated)">
+        <Field label="Add outcodes">
           <input className="input" placeholder="SE5, SE16" value={text} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) add.mutate(text); }} />
         </Field>
@@ -80,7 +80,7 @@ export default function AreasManager() {
       </div>
       {suggestions.length > 0 && (
         <div className="areas-suggest">
-          <span className="muted small">Nearby, not added:</span>
+          <span className="muted small">Nearby</span>
           {suggestions.map((c) => <Chip key={c} on={false} onClick={() => add.mutate(c)}>+ {c}</Chip>)}
         </div>
       )}

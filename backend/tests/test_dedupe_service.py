@@ -186,7 +186,6 @@ def test_describe_lists_the_homes_in_each_group(db: Database) -> None:
 # ── the job and the API ─────────────────────────────────────────────────────────────────────────────────────────
 
 def seed_pair(db: Database) -> None:
-    dedupe.set_auto(db, False)                                 # settings outlive the data a test starts from
     listings.insert_new(db, home("rightmove", "rm1", "Wilton Road, SW11"))
     listings.insert_new(db, home("onthemarket", "otm1", "Wilton Rd, SW11"))
 
@@ -201,7 +200,6 @@ async def test_the_job_only_reports_until_automatic_merging_is_on(settings: Sett
     dedupe.set_auto(db, True)
     stats = await tasks.dedupe_properties(rt)
     assert stats["absorbed"] == 1 and stats["rows_updated"] == 1 and property_count(db) == 1
-    dedupe.set_auto(db, False)
 
 
 def test_the_api_previews_switches_and_applies(client: TestClient, db: Database) -> None:

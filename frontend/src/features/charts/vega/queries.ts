@@ -9,7 +9,7 @@ export const QUERIES = {
   vgHeat: {
     kind: "Comparison",
     title: "Rent by borough and bedroom count",
-    subtitle: "Mean monthly rent (£). Darker cells are costlier; compare across a row for the premium per extra bedroom",
+    subtitle: "Mean monthly rent",
     sql: `SELECT borough, bedrooms::text AS beds, round(avg(rent_pcm)) AS rent
 FROM v_properties
 WHERE borough IS NOT NULL AND bedrooms BETWEEN 0 AND 4
@@ -18,7 +18,7 @@ GROUP BY borough, bedrooms`,
   vgBox: {
     kind: "Distribution",
     title: "Rent spread by bedroom count",
-    subtitle: "Median, interquartile range and 5th to 95th percentile of monthly rent. Wide boxes mean prices vary a lot",
+    subtitle: "Median, middle half and 5th to 95th percentile",
     sql: `SELECT bedrooms::text AS beds,
        round(percentile_cont(0.05) WITHIN GROUP (ORDER BY rent_pcm)::numeric) AS lo,
        round(percentile_cont(0.25) WITHIN GROUP (ORDER BY rent_pcm)::numeric) AS q1,
@@ -33,7 +33,7 @@ GROUP BY bedrooms ORDER BY bedrooms`,
   vgScatter: {
     kind: "Correlation",
     title: "Is a shorter commute priced in?",
-    subtitle: "Mean rent against the shortest commute to any of your points, with a linear trend per bedroom count. A downward slope means shorter commutes cost more",
+    subtitle: "Shortest commute to any of your points, with a trend per bedroom count",
     sql: `SELECT p.bedrooms::text AS beds,
        (round(m.commute_min / 5.0) * 5)::int AS commute_min,
        round(avg(p.rent_pcm)) AS avg_rent,
@@ -48,7 +48,7 @@ ORDER BY 1, 2`,
   vgLines: {
     kind: "Trend",
     title: "Weekly supply by bedroom count",
-    subtitle: "New adverts first seen each week. Click the legend to isolate a size; hover for every value that week",
+    subtitle: "New adverts first seen each week",
     sql: `SELECT to_char(date_trunc('week', current_date - days_on_market), 'YYYY-MM-DD') AS week,
        CASE WHEN bedrooms >= 3 THEN '3+' ELSE bedrooms::text END AS beds,
        count(*) AS homes

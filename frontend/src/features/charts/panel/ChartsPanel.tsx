@@ -8,11 +8,9 @@ import { DataChart } from "../workbench";
 
 /** The chart panel shell: a header, the charts, and the SQL behind them. */
 function ChartPanel({
-  summary,
   queries,
   children,
 }: {
-  summary: string;
   queries: { title: string; sql: string }[];
   children: ReactNode;
 }) {
@@ -20,7 +18,6 @@ function ChartPanel({
   return (
     <Panel>
       <Toolbar>
-        <span className="muted">{summary}</span>
         <Spacer />
         <Button
           variant="ghost"
@@ -35,7 +32,7 @@ function ChartPanel({
       </Toolbar>
       <Scroll>
         {children}
-        <Disclosure title="SQL" meta={`${queries.length} queries`}>
+        <Disclosure title="SQL">
           {queries.map((q) => (
             <Code key={q.title}>{`-- ${q.title}\n${q.sql}`}</Code>
           ))}
@@ -47,7 +44,6 @@ function ChartPanel({
 
 export const ChartsPanel = () => (
   <ChartPanel
-    summary={`${4 + GALLERY.length} analyses, recomputed from live listings`}
     queries={[...Object.values(QUERIES), ...GALLERY]}
   >
     <VegaHeatmap />

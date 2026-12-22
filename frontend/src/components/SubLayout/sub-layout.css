@@ -1,0 +1,13 @@
+/* FlexLayout fills its parent, so the wrapper is what takes the room left in the panel */
+.sublayout { position: relative; flex: 1; min-height: 0; }
+/* a pane's content: a column that fills the pane (a table scroller or the map takes what is left) */
+/* compact chrome: a thin tab strip, hairline borders, small splitters, so the panes have the room */
+.sublayout .flexlayout__tabset { margin: 0 2px 2px 0; border-width: 1px; box-shadow: none; }
+.sublayout .flexlayout__tabset_tabbar_outer { height: 26px; min-height: 26px; padding: 0 var(--space-1); border-bottom-width: 1px; box-sizing: border-box; }
+/* every pane's strip is the same height: the reset button is small enough not to stretch the strip it sits in */
+.sublayout .flexlayout__tabset_tabbar_outer .btn { height: 20px; width: 22px; min-width: 0; padding: 0; box-shadow: none; }
+.sublayout .flexlayout__tab_button { padding: 1px var(--space-2); margin: 0 1px; font-size: 11px; }
+.sublayout .flexlayout__tab_toolbar_button, .sublayout .flexlayout__tab_toolbar { padding: 0; }
+.sublayout .sub-col .scroll { padding: var(--space-2); }
+.sublayout .sub-col .footer { min-height: 30px; padding: var(--space-1) var(--space-2); }
+.sub-col { display: flex; flex-direction: column; height: 100%; min-height: 0; }

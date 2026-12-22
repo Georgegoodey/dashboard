@@ -15,10 +15,10 @@ export default function SqlPanel() {
   return (
     <Panel>
       <Toolbar>
-        <Button size="sm" onClick={() => run.mutate(sql)} disabled={run.isPending}>
+        <Button size="sm" onClick={() => run.mutate(sql)} disabled={run.isPending} title="Run (Ctrl+Enter)">
           <I.run size={ICON_SIZE} weight="fill" /> Run
         </Button>
-        <span className="muted">Ctrl+Enter · read-only · max 500 rows</span>
+        <span className="muted">Read-only, max 500 rows</span>
         <Spacer />
         <Segmented<View> value={view} onChange={setView} options={[
             { value: "table", label: <><I.table size={ICON_SIZE} /> Table</> },
@@ -42,7 +42,7 @@ export default function SqlPanel() {
           <DataTable columns={result.data.columns} rows={result.data.rows.map((r) => result.data.columns.map((c) => r[c]))} />
         )}
         {result && view === "chart" && (
-          <ChartWorkbench result={result} title="Result" subtitle="Inferred from the query's columns; adjust below" height={300} startOpen />
+          <ChartWorkbench result={result} title="Result" height={300} startOpen />
         )}
       </Scroll>
     </Panel>

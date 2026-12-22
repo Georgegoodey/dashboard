@@ -5,7 +5,7 @@
   container-type: inline-size; margin: 0 3px var(--space-4) 0;
   border: var(--border-w) solid var(--border-strong); box-shadow: var(--shadow); background: var(--bg);
 }
-.jsection-head { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); background: var(--surface); border-bottom: var(--border-w) solid var(--border); }
+.jsection-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 44px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); background: var(--surface); border-bottom: var(--border-w) solid var(--border); }
 .jsection-title { margin: 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .jspacer { flex: 1; }
 .jsection .stat-strip { flex-wrap: wrap; }

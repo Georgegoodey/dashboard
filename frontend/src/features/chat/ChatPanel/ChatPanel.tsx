@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Badge, Button, Empty, Footer, I, ICON_SIZE, Note, Panel, Scroll, Spacer, Toolbar } from "@/components";
+import { Badge, Button, Footer, I, ICON_SIZE, Note, Panel, Scroll, Spacer, Toolbar } from "@/components";
 import { ResultView } from "@/features/charts";
 import { runDemo, sendChat, useChatStore } from "../lib";
 import "./chat-panel.css";
@@ -36,13 +36,6 @@ export default function ChatPanel() {
         </Button>
       </Toolbar>
       <Scroll>
-        {messages.length === 0 && (
-          <Empty>
-            Ask about the lettings, e.g. “cheapest 2 beds under 40 minutes to work”
-            <br />
-            No API key yet? Click <b>Run sample</b> to see how answers and tool calls look.
-          </Empty>
-        )}
         {messages.map((m, i) => {
           // failed queries stay visible in the Agent Trace panel; chat only shows results that worked
           const results = (m.results ?? []).filter((r) => r.ok !== false);
@@ -73,7 +66,7 @@ export default function ChatPanel() {
         <textarea
           className="input"
           value={input}
-          placeholder="Message the agent (Enter to send, Shift+Enter for newline)"
+          placeholder="cheapest 2 beds under 40 minutes to work"
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {

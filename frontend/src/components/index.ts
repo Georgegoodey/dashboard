@@ -13,5 +13,7 @@ export type { MenuEntry } from "./Menu";
 export { Note } from "./Note";
 export { Footer, Panel, Scroll, Section, Spacer, Toolbar } from "./Panel";
 export { StatStrip } from "./Stats";
+export { SubLayout } from "./SubLayout/SubLayout";
+export type { SubPane } from "./SubLayout/SubLayout";
 export type { Stat } from "./Stats";
 export { DataTable } from "./Table";

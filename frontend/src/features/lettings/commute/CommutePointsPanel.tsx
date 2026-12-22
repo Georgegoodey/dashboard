@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, ConfirmButton, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select } from "@/components";
+import { Button, ConfirmButton, Field, I, ICON_SIZE, Note, Panel, Scroll, Select } from "@/components";
 import { CommutePoint, Journey, JourneyIn, lettings, WEEKDAYS } from "../lib";
-import { describeJourney } from "./format";
 import { useCommutePoints } from "./useCommutePoints";
 
 const DAYS = WEEKDAYS.map((d, i) => ({ value: String(i), label: d }));
@@ -23,7 +22,7 @@ function useRefresh() {
   };
 }
 
-function JourneyRow({ point, j }: { point: CommutePoint; j: Journey }) {
+function JourneyRow({ j }: { j: Journey }) {
   const refresh = useRefresh();
   const [draft, setDraft] = useState<JourneyIn>({ direction: j.direction, anchor: j.anchor, local_time: j.local_time, weekday: j.weekday, enabled: j.enabled });
   const dirty = (Object.keys(draft) as (keyof JourneyIn)[]).some((k) => draft[k] !== j[k]);
@@ -41,7 +40,6 @@ function JourneyRow({ point, j }: { point: CommutePoint; j: Journey }) {
         <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || save.isPending || !draft.local_time}><I.save size={ICON_SIZE} /> Save</Button>
         <Button variant="ghost" size="sm" icon title="Remove journey" onClick={() => remove.mutate()}><I.trash size={ICON_SIZE} /></Button>
       </div>
-      <div className="muted small journey-text">{describeJourney(draft, point.label)}</div>
       {save.error && <Note kind="error">{save.error.message}</Note>}
     </div>
   );
@@ -83,9 +81,8 @@ function PointCard({ point }: { point: CommutePoint }) {
         {(save.error || toggle.error) && <Note kind="error">{(save.error ?? toggle.error)?.message}</Note>}
       </div>
       <div className="point-journeys">
-        {point.journeys.length === 0 && <div className="muted small journey-text">No journeys: nothing is planned for this point.</div>}
         {point.journeys.map((j) => (
-          <JourneyRow key={`${j.id}-${j.direction}-${j.anchor}-${j.local_time}-${j.weekday}-${j.enabled}`} point={point} j={j} />
+          <JourneyRow key={`${j.id}-${j.direction}-${j.anchor}-${j.local_time}-${j.weekday}-${j.enabled}`} j={j} />
         ))}
         <Button variant="soft" size="sm" onClick={() => addJourney.mutate()} disabled={addJourney.isPending}><I.add size={ICON_SIZE} /> Add journey</Button>
       </div>
@@ -117,7 +114,7 @@ function NewPoint() {
       </div>
       <div className="form-row">
         <label className="check">
-          <input type="checkbox" checked={amPm} onChange={(e) => setAmPm(e.target.checked)} /> Also plan the journey back (an AM and PM pair, leaving at 18:00)
+          <input type="checkbox" checked={amPm} onChange={(e) => setAmPm(e.target.checked)} /> Also plan the journey back (18:00)
         </label>
         <div className="row-actions">
           <Button size="sm" onClick={() => add.mutate()} disabled={!postcode.trim() || !time || add.isPending}><I.add size={ICON_SIZE} /> Add commute point</Button>
@@ -139,7 +136,6 @@ export default function CommutePointsPanel() {
           <div className="card-head">
             <div>
               <div className="card-title">Commute points</div>
-              <div className="card-sub">Places you travel to, as many as you like. Each gets a public-transport journey from every home; add a return journey for a morning and evening pair.</div>
             </div>
           </div>
           <div className="card-body">
@@ -147,7 +143,6 @@ export default function CommutePointsPanel() {
               <Note>No TfL key set, so journeys are fetched at 1 a second. Add TFL_APP_KEY to .env (free from api-portal.tfl.gov.uk) for 5 a second.</Note>
             )}
             {points.error && <Note kind="error">{points.error.message}</Note>}
-            {points.data?.length === 0 && <Empty>No commute points yet. Add one below and its journeys are planned for every home.</Empty>}
             {points.data?.map((p) => (
               <PointCard key={`${p.id}-${p.label}-${p.postcode}-${p.enabled}`} point={p} />
             ))}

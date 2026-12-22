@@ -15,5 +15,9 @@
 /* phones: the whole screen */
 @media (max-width: 720px) {
   .modal-backdrop { padding: 0; align-items: stretch; }
-  .modal { width: 100%; max-height: none; border-left: 0; border-right: 0; box-shadow: none; }
+  .modal { width: 100%; max-height: none; border: 0; box-shadow: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  /* the title gets the row to itself with the close button; the main action goes full width below it */
+  .modal-head { flex-wrap: wrap; padding: var(--space-3); }
+  .modal-titles { flex: 1 1 calc(100% - 60px); }
+  .modal-head > a.btn { order: 1; flex: 1 0 100%; height: 40px; }
 }

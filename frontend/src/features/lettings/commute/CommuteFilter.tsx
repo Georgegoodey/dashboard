@@ -47,20 +47,20 @@ export function CommuteFilter({ limits }: { limits: CommuteLimits }) {
           </Button>
         )}
       </div>
-      {active.length === 0 && <div className="commute-list-empty muted small">Add a commute point first (Settings, Commute Points).</div>}
-      {active.length > 0 && rules.length === 0 && <div className="commute-list-empty muted small">No limits. Add one to filter by travel time.</div>}
+      {active.length === 0 && <div className="commute-list-empty muted small">No commute points set up</div>}
       {rules.length > 0 && (
         <ul className="commute-rules">
           {rules.map((r) => (
             <li key={r.key} className="commute-rule">
               <Select value={options.some((o) => o.value === r.point) ? r.point : "all"} onChange={(point) => change(r.key, { point })} options={options} />
-              <span className="muted small">within</span>
-              <input className="input commute-max" inputMode="numeric" placeholder="min" aria-label="Maximum minutes"
-                value={r.max} onChange={(e) => change(r.key, { max: e.target.value })} />
-              <span className="muted small">min</span>
-              <Button variant="ghost" size="sm" icon title="Remove limit" onClick={() => setRules(rules.filter((x) => x.key !== r.key))}>
-                <I.close size={ICON_SIZE} />
-              </Button>
+              <span className="commute-max">
+                <input className="input" inputMode="numeric" placeholder="any" aria-label="Maximum minutes"
+                  value={r.max} onChange={(e) => change(r.key, { max: e.target.value })} />
+                <span className="muted small">min</span>
+                <Button variant="ghost" size="sm" icon title="Remove limit" onClick={() => setRules(rules.filter((x) => x.key !== r.key))}>
+                  <I.close size={ICON_SIZE} />
+                </Button>
+              </span>
             </li>
           ))}
         </ul>
