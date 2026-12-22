@@ -47,8 +47,7 @@ export function CommuteFilter({ limits }: { limits: CommuteLimits }) {
           </Button>
         )}
       </div>
-      {active.length === 0 && <div className="commute-list-empty muted small">Add a commute point first (Settings, Commute Points).</div>}
-      {active.length > 0 && rules.length === 0 && <div className="commute-list-empty muted small">No limits. Add one to filter by travel time.</div>}
+      {active.length === 0 && <div className="commute-list-empty muted small">No commute points set up</div>}
       {rules.length > 0 && (
         <ul className="commute-rules">
           {rules.map((r) => (

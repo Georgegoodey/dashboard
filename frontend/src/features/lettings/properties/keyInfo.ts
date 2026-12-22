@@ -1,3 +1,4 @@
+import { gbp } from "../lib";
 import type { Furnishing, Property } from "../lib";
 
 export const FURNISH_LABEL: Record<Furnishing, string> = {
@@ -24,6 +25,12 @@ export function keyTags(p: Pick<Property, "furnish_type" | "is_shared" | "pets_a
     p.has_parking ? "Parking" : null,
     p.has_balcony ? "Balcony" : null,
   ].filter((t): t is string => t !== null);
+}
+
+/** A home's tags in the list: what the adverts mention, then its council tax. */
+export function rowTags(p: Property): string[] {
+  const band = bandLabel(p);
+  return [...keyTags(p), ...(band ? [`Council tax ${band}${p.council_tax_pcm != null ? ` · ${gbp(p.council_tax_pcm)}/mo` : ""}`] : [])];
 }
 
 /** "08:15" from a TfL local time such as 2026-10-20T08:15:00. */

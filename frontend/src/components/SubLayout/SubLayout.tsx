@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { sessionStore } from "@/lib";
 import { Button } from "../Button";
-import { I, ICON_SIZE } from "../icons";
+import { I } from "../icons";
 import type { Icon } from "../icons";
 import "./sub-layout.css";
 

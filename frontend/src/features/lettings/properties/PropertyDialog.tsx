@@ -16,7 +16,7 @@ function Commutes({ detail }: { detail: PropertyDetail }) {
     for (const c of detail.commutes) groups.set(c.point_id, [...(groups.get(c.point_id) ?? []), c]);
     return [...groups.values()];
   }, [detail.commutes]);
-  if (byPoint.length === 0) return <Empty>No journeys planned yet. Add a commute point in Settings and wait for the commute job.</Empty>;
+  if (byPoint.length === 0) return <Empty>No journeys planned yet</Empty>;
   return (
     <div className="pd-commutes">
       {byPoint.map((journeys) => (
@@ -121,7 +121,7 @@ export function PropertyDialog({ row, onClose }: { row: Property; onClose: () =>
       value: row.council_tax_pcm == null ? bandLabel(row) ?? "" : `${gbp(row.council_tax_pcm)} pcm`,
       hint: row.council_tax_pcm == null ? "borough charge unknown" : `${bandLabel(row)}${row.council_tax_source === "voa" ? " · VOA" : ""}`,
     } as Stat] : []),
-    ...points.map((p): Stat => ({ label: p.label, value: minutesText(row.commutes, p.id), hint: "commute" })),
+    ...points.map((p): Stat => ({ label: p.label, value: minutesText(row.commutes, p.id) })),
     { label: "Beds · baths", value: `${row.bedrooms === 0 ? "Studio" : row.bedrooms ?? "–"}${row.bathrooms ? ` · ${row.bathrooms}` : ""}` },
   ];
 

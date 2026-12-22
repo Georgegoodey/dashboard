@@ -20,6 +20,7 @@
 .area-group-toggle:hover b { color: var(--accent-text); }
 .area-group-actions { display: flex; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
 .area-group-head:hover .area-group-actions, .area-group-head:focus-within .area-group-actions { opacity: 1; }
+@media (hover: none) { .area-group-actions { opacity: 1; } }        /* nothing to hover with on a touch screen */
 .area-list { list-style: none; margin: 0; padding: 0; }
 .area-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px 44px 28px; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); border-bottom: var(--rule-w) solid var(--border); transition: background-color var(--t-fast) var(--ease); }
 .area-row:hover { background: var(--surface-hover); }

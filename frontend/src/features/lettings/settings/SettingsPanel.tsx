@@ -65,7 +65,6 @@ function FiltersSection() {
       {save.data && (
         <div className="muted small">
           Saved. {save.data.hidden} stored home{save.data.hidden === 1 ? "" : "s"} hidden, {save.data.restored} restored.
-          The next search run uses these limits.
         </div>
       )}
     </div>
@@ -76,11 +75,11 @@ export default function SettingsPanel() {
   return (
     <Panel>
       <Scroll>
-        <Section title="Search filters" hint="Only homes inside these limits are fetched and shown. Loosening a limit brings hidden homes back.">
+        <Section title="Search filters" hint="Homes outside these limits are hidden everywhere">
           <FiltersSection />
         </Section>
 
-        <Section title="Search areas" hint="Postcode areas (outcodes) to search. Tick the ones to include; groups can be switched on or off together.">
+        <Section title="Search areas">
           <AreasManager />
         </Section>
       </Scroll>

@@ -1,8 +1,11 @@
-import { I, Menu } from "@/components";
+import { Button, I, ICON_SIZE, Menu } from "@/components";
 import type { MenuEntry } from "@/components";
 import { MODES, PALETTES, useTheme } from "@/hooks";
 import { PANELS, PANEL_SECTIONS, PanelKey } from "../panels";
 import "./header.css";
+
+/** Panels a phone can switch between with one tap, without opening the menu. */
+const QUICK: PanelKey[] = ["properties", "map"];
 
 /** App title plus one dropdown per section (each lists the panels you can add); View holds theme and layout.
  *  `compact` (phones) folds everything into one menu and shows which panel is open. */
@@ -51,6 +54,17 @@ export function Header({
       <header className="app-header">
         <span className="app-logo" />
         <div className="app-title">{PANELS[active].title}</div>
+        <nav className="app-quick" aria-label="Quick switch">
+          {QUICK.map((key) => {
+            const PanelIcon = PANELS[key].icon;
+            return (
+              <Button key={key} variant={key === active ? "soft" : "ghost"} size="sm" icon aria-label={PANELS[key].title} title={PANELS[key].title}
+                aria-current={key === active ? "page" : undefined} onClick={() => onAdd(key)}>
+                <PanelIcon size={ICON_SIZE} />
+              </Button>
+            );
+          })}
+        </nav>
         <Menu label="Menu" entries={all} align="end" />
       </header>
     );

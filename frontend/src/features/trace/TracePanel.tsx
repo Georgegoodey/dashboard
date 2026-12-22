@@ -1,4 +1,4 @@
-import { Badge, Button, Code, Disclosure, Empty, I, ICON_SIZE, Panel, Scroll, Spacer, Toolbar } from "@/components";
+import { Badge, Button, Code, Disclosure, I, ICON_SIZE, Panel, Scroll, Spacer, Toolbar } from "@/components";
 import { useChatStore } from "@/features/chat";
 
 function pretty(input: unknown) {
@@ -18,7 +18,6 @@ export default function TracePanel() {
         </Button>
       </Toolbar>
       <Scroll>
-        {trace.length === 0 && <Empty>Tool calls made by the agent appear here.</Empty>}
         {trace.map((t) => (
           <Disclosure
             key={t.id}

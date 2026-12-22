@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Scroll, Select, Spacer, SubLayout } from "@/components";
 import { MOBILE_QUERY, useDebounced, useMediaQuery } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
-import { ClearFilters, filterSummary, FilterBar, FilterGroup, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterGroup, FilterSheet, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import { gbp, lettings, Property, PropertyFilters } from "../lib";
-import { bandLabel, keyTags } from "./keyInfo";
+import { HomeCards } from "./HomeCards";
+import { bandLabel, rowTags } from "./keyInfo";
 import { PropertyDialog } from "./PropertyDialog";
 import "./properties.css";
 
@@ -29,8 +30,8 @@ export default function PropertiesPanel() {
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Property | null>(null);
-  const [showFilters, setShowFilters] = useState(false); // phones only: the filters fold away to leave room for the list
-  const phone = useMediaQuery(MOBILE_QUERY);              // on a phone the filters fold above the list; on a wide screen they are a pane beside it
+  const [showFilters, setShowFilters] = useState(false); // phones only: the filters open as a sheet over the list
+  const phone = useMediaQuery(MOBILE_QUERY);              // on a phone the homes are cards and the filters a sheet; on a wide screen the filters are a pane beside a table
   const commute = useCommuteLimits();
   const { query, count } = useListingQuery();        // the filters, shared with the map and remembered
 
@@ -68,8 +69,9 @@ export default function PropertiesPanel() {
         {health.data && !health.data.database_ok && <Note kind="error">Database unavailable: {health.data.database_error || "is Docker running?"} Start it with: docker compose up -d db</Note>}
         {list.error && <Note kind="error">{list.error.message}</Note>}
         <Scroll>
-          {rows.length === 0 && !list.isPending && <Empty>No homes match. {total === 0 ? (count > 0 ? "Try clearing a filter." : "Run a search job in the Jobs panel to fetch some.") : ""}</Empty>}
-          {rows.length > 0 && (
+          {rows.length === 0 && !list.isPending && <Empty>{count > 0 ? "No homes match" : "No homes yet"}</Empty>}
+          {phone && rows.length > 0 && <HomeCards rows={rows} points={commute.active} selected={selected?.id} onSelect={setSelected} />}
+          {!phone && rows.length > 0 && (
             <div className="table-wrap">
               <table className="table props">
                 <thead>
@@ -82,7 +84,7 @@ export default function PropertiesPanel() {
                 <tbody>
                   {rows.map((p: Property) => {
                     const band = bandLabel(p);
-                    const tags = [...keyTags(p), ...(band ? [`Council tax ${band}${p.council_tax_pcm != null ? ` · ${gbp(p.council_tax_pcm)}/mo` : ""}`] : [])];
+                    const tags = rowTags(p);
                     return (
                       <tr key={p.id} className={`clickable${selected?.id === p.id ? " open" : ""}`} tabIndex={0}
                         onClick={() => setSelected(p)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(p); }}>
@@ -141,13 +143,10 @@ export default function PropertiesPanel() {
         </div>
       </div>
       {phone ? (
-        <>
-          <FilterBar open={showFilters}>
-            <ListingFilters />
-            {sortFields}
-          </FilterBar>
+        <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} done={`Show ${total.toLocaleString("en-GB")} homes`}
+          filters={<><FilterGroup title="Order the homes">{sortFields}</FilterGroup><ListingFilters /></>}>
           {homes}
-        </>
+        </FilterSheet>
       ) : (
         <SubLayout id="properties" panes={[
           { key: "filters", title: "Filters", weight: 30, group: "side", minWidth: 200, minHeight: 170, content: <FiltersPane /> },

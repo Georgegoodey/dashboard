@@ -47,7 +47,7 @@ export function ClearFilters() {
 export function FilterGroup({ title, children, stack = false, wide = false }:
   { title: string; children: ReactNode; stack?: boolean; wide?: boolean }) {
   return (
-    <section className={`fl-group filters-wide${wide ? " fl-group-wide" : ""}`}>
+    <section className={`fl-group${wide ? " fl-group-wide" : ""}`}>
       <h3 className="fl-title">{title}</h3>
       <div className={stack ? "fl-col" : "fl-grid"}>{children}</div>
     </section>
@@ -64,9 +64,9 @@ export function ListingFilters() {
   return (
     <>
       <FilterGroup title="Find">
-        <div className="fl-full">
+        <div className="fl-two">
           <Field label="Search">
-            <input className="input" placeholder="address or headline" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+            <input className="input" placeholder="street or area" value={f.q} onChange={(e) => set({ q: e.target.value })} />
           </Field>
         </div>
         <Field label="Bedrooms"><Select value={f.minBeds} onChange={(minBeds) => set({ minBeds })} options={BEDS} /></Field>
@@ -86,9 +86,9 @@ export function ListingFilters() {
         <Field label="Max £/month">
           <input className="input" inputMode="numeric" placeholder="any" value={f.maxTax} onChange={(e) => set({ maxTax: e.target.value })} />
         </Field>
-        <div className="fl-full field">
+        <div className="fl-two field">
           <span className="field-label">Band</span>
-          <div className="chips">
+          <div className="chips chips-bands">
             <Chip on={f.bands.includes(ANY)} onClick={() => set({ bands: toggle(f.bands, ANY) })} title="Homes with a known band, whichever">Any</Chip>
             {BAND_OPTIONS.map((o) => (
               <Chip key={o.value} on={f.bands.includes(o.value)} onClick={() => set({ bands: toggle(f.bands, o.value) })}>{o.label}</Chip>
@@ -96,7 +96,7 @@ export function ListingFilters() {
           </div>
         </div>
         {(f.bands.length > 0 || f.maxTax.trim() !== "") && (
-          <div className="fl-full muted small">Homes whose band is not known yet are hidden while a band or a council tax limit is set. Rent + tax judges those on rent alone.</div>
+          <div className="fl-full muted small">Hides homes with no known band</div>
         )}
       </FilterGroup>
       <FilterGroup title="Home">
@@ -109,7 +109,7 @@ export function ListingFilters() {
             ))}
           </div>
         </div>
-        {f.furnish.length > 0 && <div className="fl-full muted small">Homes whose advert does not say how they are furnished are hidden while a furnishing (or Any) is chosen.</div>}
+        {f.furnish.length > 0 && <div className="fl-full muted small">Hides homes that do not say</div>}
         <div className="fl-full field">
           <span className="field-label">Must have</span>
           <div className="chips">

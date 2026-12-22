@@ -1,20 +1,21 @@
 import { Actions, Layout, Model, TabNode, TabSetNode } from "flexlayout-react";
 import { useRef, useState } from "react";
 import { storage } from "@/lib";
-import { PANELS, PanelKey } from "../panels";
+import { isPanelKey, PANELS } from "../panels";
+import type { PanelKey } from "../panels";
 import { defaultLayout, tab } from "./defaultLayout";
 
 const STORAGE_KEY = "dashboard.layout.v8";
 
 /** Saved layouts remember each tab's title; refresh them so renaming a panel in code shows up without resetting the layout.
- *  A tab for a panel that no longer exists is dropped, so a saved layout never shows an empty tab. */
+ *  A tab for a panel that no longer exists (or is not offered in this build) is dropped, so a saved layout never shows an empty tab. */
 function withCurrentTitles(model: Model): Model {
   const gone: string[] = [];
   model.visitNodes((n) => {
     if (!(n instanceof TabNode)) return;
-    const panel = PANELS[n.getComponent() as PanelKey];
-    if (!panel) gone.push(n.getId());
-    else if (n.getName() !== panel.title) model.doAction(Actions.renameTab(n.getId(), panel.title));
+    const key = n.getComponent() ?? "";
+    if (!isPanelKey(key)) gone.push(n.getId());
+    else if (n.getName() !== PANELS[key].title) model.doAction(Actions.renameTab(n.getId(), PANELS[key].title));
   });
   gone.forEach((id) => model.doAction(Actions.deleteTab(id)));
   return model;

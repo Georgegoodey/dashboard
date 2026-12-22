@@ -1,29 +1,19 @@
-.filters {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); align-items: end;
-}
-/* a row of the bar that takes the full width (chip groups, the commute limits, notes) */
-.filters-wide { grid-column: 1 / -1; }
-.filters-chips { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-5); }
-.chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .filters-toggle { display: none; }
-/* the Filters panel and the phone filter bar share these groups: a title over a grid of fields that wraps to the width it is given */
+/* the Filters pane and the phone filter sheet share these groups: a title over a grid of fields that wraps to the width it is given */
 .fl-stack { display: flex; flex-direction: column; gap: var(--space-2); }
 /* a pane of groups: one column when narrow, as many columns as fit when the pane is wide (Filters and Sort docked above or below Homes) */
 .fl-panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; min-width: 0; }
-.fl-panes > .fl-group { grid-column: auto; }            /* (filters-wide makes a group span the phone bar; here groups sit side by side) */
 .fl-panes > .fl-group-wide { grid-column: 1 / -1; }
 .fl-group { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .fl-col { display: flex; flex-direction: column; gap: var(--space-2); max-width: 360px; }        /* one field under the next, whatever the width */
 .fl-title { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); border-bottom: var(--rule-w) solid var(--border); padding-bottom: 2px; }
-.fl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: var(--space-1) var(--space-2); align-items: end; }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: var(--space-1) var(--space-2); align-items: end; }
 .fl-full { grid-column: 1 / -1; min-width: 0; }
+.fl-two { grid-column: span 2; min-width: 0; }            /* a wider field that shares its row when there is room for a third */
 .fl-grid .field, .fl-grid .input, .fl-grid .select { min-width: 0; width: 100%; }
 .fl-stack { min-width: 0; }
 .sub-col > .scroll { overflow-x: hidden; }
 .fl-summary { font-size: 13px; }
-/* Sort and Order over the list of homes */
-.sort-bar { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); padding: var(--space-2) var(--space-3); }
 /* the home count, with how many filters are on beside it, and the filter buttons: one row */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: var(--bar-h); padding: var(--space-2) var(--space-4); flex-shrink: 0; border-bottom: var(--border-w) solid var(--border); }
 .list-count { display: flex; align-items: baseline; gap: var(--space-2); flex: 1 1 140px; min-width: 0; white-space: nowrap; overflow: hidden; }
@@ -38,23 +28,38 @@
   .list-head-actions .btn, .toolbar .btn { padding-left: var(--space-2); padding-right: var(--space-2); }
 }
 
-/* phones: the bar folds away to leave room for the list or map; the toggle in the toolbar brings it back */
+/* phones: the filters are a sheet over the list or map, with the button to close it always in reach */
+.sheet-host { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sheet { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--surface); }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-4); }
+.sheet-body .fl-group { flex-shrink: 0; gap: var(--space-2); }
+/* fields share a row while each has the width it needs, then wrap; the last on a row fills it */
+.sheet .fl-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sheet .fl-grid > .field { flex: 1 1 84px; }
+.sheet .fl-grid > .field:has(.select) { flex-basis: 120px; }
+.sheet .fl-grid > .fl-two { flex: 2 1 170px; }
+.sheet .fl-grid > .fl-full, .sheet .fl-grid > .fl-two.field, .sheet .fl-grid > .field:has(.segmented) { flex: 1 1 100%; }
+/* made for thumbs: 44px targets in even columns, and what is chosen is filled in */
+.sheet .fl-title { font-size: 13px; color: var(--text); padding-bottom: var(--space-1); }
+.sheet .chips { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.sheet .chips-bands { grid-template-columns: repeat(5, 1fr); }
+.sheet .chips-bands .chip:first-child { grid-column: span 2; }
+.sheet .chip, .sheet .btn, .sheet .select, .sheet .segmented button { height: 44px; }
+.sheet .chip { font-size: 14px; color: var(--text); }
+.sheet .chip-on { background: var(--accent); color: var(--on-accent); border-color: var(--border-strong); }
+.sheet .segmented { display: flex; }
+.sheet .segmented button { flex: 1; justify-content: center; }
+.sheet-done { flex-shrink: 0; padding: var(--space-2) var(--space-3); border-top: var(--border-w) solid var(--border); }
+.sheet-done .btn { width: 100%; }
+
 @media (max-width: 720px) {
   .filters-toggle { display: inline-flex; }
-  .filters:not(.filters-open) { display: none; }
-  /* the bar scrolls on its own, so a small phone can still reach every field and the list keeps some room below it */
-  .filters { padding: var(--space-3); grid-template-columns: 1fr 1fr; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-  .filters-open { border-bottom-width: var(--border-w); }
-  .list-head { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
-  .list-head .btn-label, .toolbar .btn-label { display: none; }         /* Clear filters and Refresh shrink to their icons */
-  .list-head-actions .btn, .toolbar .btn { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .list-count-label { display: none; }                    /* the page title already says what is counted */
+  .list-head { flex-wrap: nowrap; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); gap: var(--space-2); }
 }
-@media (max-width: 380px) {
-  .filters { padding: var(--space-2); grid-template-columns: 1fr; max-height: 55dvh; }
-  .fl-grid { grid-template-columns: 1fr 1fr; }
-  .list-count-label { display: none; }
-  .list-count-n { font-size: 17px; }
-  .list-count-filters::before { margin-right: var(--space-1); }
-  .list-head { gap: var(--space-1); padding: var(--space-1) var(--space-2); }
-  .list-head-actions { gap: 0; }
+@media (max-width: 400px) {
+  /* too narrow for one line: the summary goes under the count */
+  .list-count { flex-direction: column; gap: 0; }
+  .list-count-n { font-size: 17px; line-height: 1.1; }
+  .list-count-filters::before { content: none; }
 }

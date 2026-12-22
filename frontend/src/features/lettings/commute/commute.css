@@ -20,4 +20,11 @@
 .journey-row > .field { flex: 1 1 110px; }
 .point-new { border: var(--border-w) dashed var(--border); padding: var(--space-3); }
 .commute-card { margin: var(--space-3); }
-.journey-text { flex-basis: 100%; }
+@media (max-width: 720px) {
+  .commute-card { margin: 0; }
+  .point-head, .point-journeys { padding: var(--space-2); }
+  /* fields in pairs, then the tick box and buttons share one row */
+  .point-head, .journey-row { gap: var(--space-2); }
+  .point-head > .field, .journey-row > .field { flex: 1 1 calc(50% - var(--space-2)); }
+  .point-head > .row-actions, .journey-row > .row-actions { margin-left: auto; }
+}

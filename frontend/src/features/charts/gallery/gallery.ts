@@ -7,7 +7,7 @@ export const GALLERY: ChartDef[] = [
   {
     id: "combo",
     title: "Supply against rent, weekly",
-    subtitle: "New adverts per week with a 3-week moving average (left axis) against mean rent (right axis). Does a glut of supply soften prices?",
+    subtitle: "New adverts per week with a 3-week average (left), mean rent (right)",
     height: 300,
     sql: `WITH w AS (
   SELECT date_trunc('week', current_date - days_on_market)::date AS week_start,
@@ -22,7 +22,7 @@ FROM w ORDER BY week_start`,
   {
     id: "stacked",
     title: "Housing mix by postcode area",
-    subtitle: "Count of homes by size band in each outcode: which areas skew to studios and 1-beds, and which to family homes",
+    subtitle: "Homes by size band in each outcode",
     sql: `SELECT outcode,
        count(*) FILTER (WHERE bedrooms <= 1) AS one_bed_or_less,
        count(*) FILTER (WHERE bedrooms = 2)  AS two_bed,
@@ -33,7 +33,7 @@ GROUP BY outcode ORDER BY outcode`,
   {
     id: "multi",
     title: "Supply trend by bedroom count",
-    subtitle: "Weekly new adverts per size band: a rising line means more choice in that segment",
+    subtitle: "Weekly new adverts per size band",
     sql: `SELECT to_char(date_trunc('week', current_date - days_on_market), 'YYYY-MM-DD') AS week,
        CASE WHEN bedrooms >= 3 THEN '3+' ELSE bedrooms::text END AS beds,
        count(*) AS homes
@@ -43,7 +43,7 @@ GROUP BY 1, 2 ORDER BY 1, 2`,
   {
     id: "donut",
     title: "Stock by property type",
-    subtitle: "Share of current adverts by type (top six); hover for the count and percentage",
+    subtitle: "Current adverts by type, top six",
     height: 260,
     override: { type: "pie" },
     sql: `SELECT property_type, count(*) AS homes,
@@ -54,7 +54,7 @@ GROUP BY property_type ORDER BY homes DESC LIMIT 6`,
   {
     id: "bubble",
     title: "Value map: commute against rent",
-    subtitle: "Each bubble is a home (300 cheapest). Bottom-left is cheap and close; larger bubbles have been listed longer",
+    subtitle: "300 cheapest homes. Larger bubbles have been listed longer",
     sql: `SELECT p.address, m.commute_min, p.rent_pcm, p.days_on_market
 FROM v_properties p
 JOIN (SELECT property_id, min(duration_min) AS commute_min FROM v_commutes GROUP BY 1) m ON m.property_id = p.id
@@ -64,7 +64,7 @@ ORDER BY p.rent_pcm LIMIT 300`,
   {
     id: "borough",
     title: "Rent level by borough",
-    subtitle: "Mean monthly rent, highest first: the baseline each advert is compared against",
+    subtitle: "Mean monthly rent",
     height: 240,
     sql: `SELECT borough, round(avg(rent_pcm)) AS avg_rent_pcm
 FROM v_properties WHERE borough IS NOT NULL

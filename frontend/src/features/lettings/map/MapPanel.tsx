@@ -7,12 +7,12 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Segmented, Select, Spacer, SubLayout, Toolbar } from "@/components";
+import { Button, Empty, Field, I, ICON_SIZE, Note, Panel, Segmented, Select, SubLayout } from "@/components";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks";
 import { describeJourney, minutesText, useCommuteLimits } from "../commute";
 import { gbp, lettings, MapPoint } from "../lib";
 import { FURNISH_LABEL } from "../properties/keyInfo";
-import { ClearFilters, filterSummary, FilterBar, FilterGroup, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
+import { ClearFilters, filterSummary, FilterGroup, FilterSheet, FiltersPane, FilterToggle, ListingFilters, useListingQuery } from "../filters";
 import "./map.css";
 
 // Vite must bundle the map's web worker itself; without this the map fails with "Worker failed to load".
@@ -216,21 +216,19 @@ export default function MapPanel() {
 
   return (
     <Panel>
-      <Toolbar>
-        <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
+      <div className="list-head">
         <span className="list-count"><b className="list-count-n">{total.toLocaleString("en-GB")}</b> <span className="list-count-label">on the map</span> <span className="list-count-filters">{filterSummary(count)}</span></span>
-        <Spacer />
-        <ClearFilters />
-        <Button variant="ghost" size="sm" onClick={() => points.refetch()} title="Refresh"><I.rerun size={ICON_SIZE} /> <span className="btn-label">Refresh</span></Button>
-      </Toolbar>
+        <div className="list-head-actions">
+          <FilterToggle open={showFilters} onToggle={() => setShowFilters((v) => !v)} />
+          <ClearFilters />
+          <Button variant="ghost" size="sm" onClick={() => points.refetch()} title="Refresh"><I.rerun size={ICON_SIZE} /> <span className="btn-label">Refresh</span></Button>
+        </div>
+      </div>
       {phone ? (
-        <>
-          <FilterBar open={showFilters}>
-            {colourFields}
-            <ListingFilters />
-          </FilterBar>
+        <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} done={`Show ${total.toLocaleString("en-GB")} on the map`}
+          filters={<><FilterGroup title="Colour">{colourFields}</FilterGroup><ListingFilters /></>}>
           {mapView}
-        </>
+        </FilterSheet>
       ) : (
         <SubLayout id="map" panes={[
           { key: "filters", title: "Filters", weight: 30, minWidth: 200, minHeight: 170, content: (

@@ -1,7 +1,10 @@
 import type { IJsonModel } from "flexlayout-react";
-import { PANELS, PanelKey } from "../panels";
+import { panelAvailable, PANELS, PanelKey } from "../panels";
 
 export const tab = (component: PanelKey) => ({ type: "tab" as const, name: PANELS[component].title, component });
+
+/** The tabs of those panels this build offers. */
+const tabs = (...keys: PanelKey[]) => keys.filter(panelAvailable).map(tab);
 
 export const defaultLayout: IJsonModel = {
   global: { tabSetEnableMaximize: true, splitterSize: 6 },
@@ -25,9 +28,9 @@ export const defaultLayout: IJsonModel = {
             type: "row",
             weight: 36,
             children: [
-              { type: "tabset", weight: 50, children: [tab("sql"), tab("vega")] },
-              { type: "tabset", weight: 50, children: [tab("trace"), tab("database")] },
-            ],
+              { type: "tabset", weight: 50, children: tabs("sql", "vega") },
+              { type: "tabset", weight: 50, children: tabs("trace", "database") },
+            ].filter((set) => set.children.length > 0),
           },
         ],
       },
