@@ -12,6 +12,7 @@ from app.pipeline.normalise import normalise_address, normalise_postcode
 from app.sources.base import NOT_HOMES, RawListing, SearchFilters
 
 WITHDRAW_AFTER_MISSED_SCRAPES = 3
+SAME_HOME_RENT = Decimal("0.03")        # one home's rent may differ this much between portals; more means another home
 
 
 def _source_id(cur: Cursor[Row], name: str) -> int:
@@ -73,7 +74,8 @@ def _find_or_create_property(cur: Cursor[Row], raw: RawListing, source_id: int, 
 
     Two adverts from the SAME portal are never merged: a development such as 'The Lark, Moat Street' has many
     different flats with identical addresses. Cross-portal matching is exact on postcode, normalised address and
-    bedrooms (the fuzzy pass and the possible-duplicate queue come with the second portal).
+    bedrooms, and the rents must be close: of several flats in one block, the one with the nearest rent. Everything this
+    cannot match (most search results have no postcode) is left to the duplicates job, `services.dedupe`.
     `taken` are properties that already have an advert from this portal within the batch being stored, which the database
     cannot show yet.
     """
@@ -81,11 +83,14 @@ def _find_or_create_property(cur: Cursor[Row], raw: RawListing, source_id: int, 
     addr_norm = normalise_address(raw.address)
     if postcode and addr_norm:
         row = cur.execute(
-            "SELECT p.id FROM properties p WHERE p.postcode = %s AND p.address_norm = %s "
-            "AND p.bedrooms IS NOT DISTINCT FROM %s "
-            "AND NOT EXISTS (SELECT 1 FROM listings l WHERE l.property_id = p.id AND l.source_id = %s) "
-            "AND p.id <> ALL(%s) ORDER BY p.id LIMIT 1",
-            (postcode, addr_norm, raw.bedrooms, source_id, list(taken))).fetchone()
+            "SELECT p.id FROM properties p "
+            "CROSS JOIN LATERAL (SELECT min(abs(l.rent_pcm - %(rent)s::numeric)) AS gap FROM listings l WHERE l.property_id = p.id) r "
+            "WHERE p.postcode = %(postcode)s AND p.address_norm = %(address)s AND p.bedrooms IS NOT DISTINCT FROM %(beds)s "
+            "AND NOT EXISTS (SELECT 1 FROM listings l WHERE l.property_id = p.id AND l.source_id = %(source)s) "
+            "AND p.id <> ALL(%(taken)s) AND coalesce(r.gap <= %(rent)s::numeric * %(tolerance)s, true) "      # an unknown rent rules nothing out
+            "ORDER BY r.gap NULLS LAST, p.id LIMIT 1",
+            {"postcode": postcode, "address": addr_norm, "beds": raw.bedrooms, "source": source_id, "taken": list(taken),
+             "rent": raw.rent_pcm, "tolerance": SAME_HOME_RENT}).fetchone()
         if row:
             return int(row["id"])
     has_point = raw.lat is not None and raw.lon is not None

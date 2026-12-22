@@ -1,9 +1,8 @@
 """Cross-portal de-duplication: when two adverts are the same home, they should share one property.
 
-Matching happens when a listing is first stored (`listings.insert_new`): exact on postcode, normalised address and bedrooms,
-and never with a property that already has a listing from the same portal. The tests below pin down what works. Those marked
-`xfail(strict=True)` are the gaps found by running the matcher against a real database of five portals (see the reasons): each
-describes the behaviour wanted, and starts failing the build (as an unexpected pass) the day the gap is closed.
+It happens in two places. When a listing is first stored (`listings.insert_new`): exact on postcode, normalised address and
+bedrooms, with a similar rent, and never with a property that already has a listing from the same portal. Then the duplicates
+job (`dedupe.apply`, see test_dedupe_service.py) finds the rest by location.
 """
 from decimal import Decimal
 
@@ -12,6 +11,7 @@ import pytest
 from app.db.database import Database
 from app.pipeline.normalise import normalise_address
 from app.repositories import listings
+from app.services import dedupe
 from app.sources.base import RawListing
 from tests.test_repositories import raw
 
@@ -61,9 +61,9 @@ def test_addresses_that_differ_stay_different(a: str, b: str) -> None:
     assert normalise_address(a) != normalise_address(b)
 
 
-@pytest.mark.xfail(strict=True, reason="street-type abbreviations are a short fixed list: Boulevard/Blvd, Mansions/Mans, Heights/Hts are missing")
-def test_more_street_type_abbreviations_are_understood() -> None:
-    assert normalise_address("Flat 3, 12 Embassy Boulevard") == normalise_address("Flat 3, 12 Embassy Blvd")
+@pytest.mark.parametrize("a, b", [("Embassy Boulevard", "Embassy Blvd"), ("Albert Mansions", "Albert Mans"), ("Osprey Heights", "Osprey Hts")])
+def test_more_street_type_abbreviations_are_understood(a: str, b: str) -> None:
+    assert normalise_address(f"Flat 3, 12 {a}") == normalise_address(f"Flat 3, 12 {b}")
 
 
 # ── matching when the postcode is known at insert ───────────────────────────────────────────────────────────────
@@ -108,39 +108,59 @@ def test_matching_is_all_or_nothing_without_a_postcode(db: Database) -> None:
     assert property_count(db) == 2                                    # without a postcode there is no key to match on
 
 
-# ── the gaps ────────────────────────────────────────────────────────────────────────────────────────────────────
+# ── what needs more than the address ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="search results carry no postcode (only Rentola's do), so nothing is matched at insert; "
-                                       "save_detail later fills the postcode in but never looks for a duplicate. "
-                                       "On a real database this left 0 of 8,689 listings merged, while about 1,800 are one-to-one pairs")
 def test_adverts_stored_without_a_postcode_are_merged_once_the_details_arrive(db: Database) -> None:
     rm, otm = advert("rightmove", "rm1"), advert("onthemarket", "otm1")
-    rm.postcode = otm.postcode = None
+    rm.postcode = otm.postcode = None                                 # as in search results
     rm_id, _ = listings.insert_new(db, rm)
     otm_id, _ = listings.insert_new(db, otm)
     for listing_id, item in ((rm_id, rm), (otm_id, otm)):
         item.postcode = "SW11 7FD"
         listings.save_detail(db, listing_id, item)
+    dedupe.apply(db)
     assert property_of(db, "rightmove", "rm1") == property_of(db, "onthemarket", "otm1")
 
 
-@pytest.mark.xfail(strict=True, reason="the exact address key is too strict: 'Metropolitan Crescent, Clapham, London' and "
-                                       "'Metropolitan Crescent, London SW4' are the same advert but normalise differently. "
-                                       "Location (within about 30 m), bedrooms and rent find them where the text cannot")
+def test_flats_that_share_a_street_address_are_not_merged_when_the_details_arrive(db: Database) -> None:
+    """Many adverts only say 'Kingston Road, KT1': with two such flats on one portal, there is no telling which the other's is."""
+    for source, lid in (("rightmove", "rm1"), ("rightmove", "rm2"), ("onthemarket", "otm1")):
+        item = advert(source, lid, address="Kingston Road, Kingston upon Thames, KT1")
+        item.postcode = None
+        listing_id, _ = listings.insert_new(db, item)
+        item.postcode = "KT1 3PB"
+        listings.save_detail(db, listing_id, item)
+    dedupe.apply(db)
+    assert property_count(db) == 3
+
+
 def test_the_same_home_described_differently_is_still_one_property(db: Database) -> None:
     listings.insert_new(db, advert("rightmove", "rm1", address="Metropolitan Crescent, Clapham, London", lat=51.4631, lon=-0.1389))
     listings.insert_new(db, advert("onthemarket", "otm1", address="Metropolitan Crescent, London SW4", lat=51.4631, lon=-0.1389))
+    dedupe.apply(db)
     assert property_count(db) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="an exact address match is joined without looking at the rent, so two 2-beds in one block "
-                                       "(2,000 and 3,000 pcm) are paired in the order they arrive, which can attach the wrong one")
 def test_two_flats_in_one_block_are_paired_by_rent_not_by_arrival_order(db: Database) -> None:
     listings.insert_new(db, advert("rightmove", "cheap", rent="2000"))
     listings.insert_new(db, advert("rightmove", "dear", rent="3000"))
     listings.insert_new(db, advert("onthemarket", "dear", rent="3000"))          # arrives first, and is the dearer flat
     assert property_of(db, "onthemarket", "dear") == property_of(db, "rightmove", "dear")
     assert property_of(db, "onthemarket", "dear") != property_of(db, "rightmove", "cheap")
+
+
+def test_a_flat_whose_rent_is_far_off_is_a_different_home(db: Database) -> None:
+    listings.insert_new(db, advert("rightmove", "cheap", rent="2000"))
+    listings.insert_new(db, advert("onthemarket", "dear", rent="3000"))          # its own advert on Rightmove is not stored yet
+    assert property_count(db) == 2
+
+
+def test_an_unknown_rent_does_not_stop_a_match(db: Database) -> None:
+    unpriced = advert("onthemarket", "otm1")
+    unpriced.rent_pcm = None
+    listings.insert_new(db, advert("rightmove", "rm1"))
+    listings.insert_new(db, unpriced)
+    assert property_count(db) == 1
 
 
 def test_the_view_shows_a_merged_home_once_at_its_lowest_rent(db: Database) -> None:
